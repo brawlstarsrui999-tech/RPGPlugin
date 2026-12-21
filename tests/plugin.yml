@@ -1,0 +1,9 @@
+name: RpgHarness
+version: '1.0.0'
+main: rpg.harness.RpgHarness
+api-version: '1.21'
+description: Automated live test harness for RPGPlugin
+softdepend: [RPGPlugin]
+commands:
+  htest:
+    description: Run RPGPlugin live tests
