@@ -80,14 +80,14 @@ public class ItemManager implements Listener {
                 lore.add("");
                 lore.add("<gray>Легендарное сердце живого леса.</gray>");
                 lore.add("");
-                lore.add("<white>✦ <green>Мгновенный рост (Shift):</green> пока Сфера</white>");
-                lore.add("<white>   в руке (любой!), зажми <yellow>Shift+ПКМ</yellow> (или</white>");
-                lore.add("<white>   Shift+ПКМ): пшеница и все овощи</white>");
-                lore.add("<white>   (морковь, картофель, свёкла) в радиусе</white>");
-                lore.add("<white>   <yellow>10 блоков</yellow> мгновенно созревают!</white>");
+                lore.add("<white>✦ <green>Мгновенный рост:</green> возьми Сферу</white>");
+                lore.add("<white>   в любую руку и нажми <yellow>Shift+ПКМ</yellow>:</white>");
+                lore.add("<white>   пшеница и овощи в радиусе <yellow>10 блоков</yellow></white>");
+                lore.add("<white>   сразу становятся зрелыми!</white>");
                 lore.add("<green>   Перезарядка всего: 2 секунды!</green>");
-                lore.add("<pink>✦ Ульта «Лес» (/rpg ult или ПКМ Сферой без Shift): 20 с</pink>");
-                lore.add("<pink>   щиты и исцеление союзников (КД 120 с).</pink>");
+                lore.add("<#FF7EB6>✦ Ульта «Лес» (ПКМ без Shift, 20 с):</#FF7EB6>");
+                lore.add("<#FF7EB6>   щиты, лечение и замедление (КД 120 с).</#FF7EB6>");
+                lore.add("<aqua>   Скорость: ×2 бег • ×5 плавание!</aqua>");
             }
             case COMPOST -> {
                 meta.displayName(Util.mm("<gradient:#B5FF70:#6BDB4B><b>Компостер-самоучка</b></gradient>").decoration(TextDecoration.ITALIC, false));
@@ -110,7 +110,7 @@ public class ItemManager implements Listener {
                 lore.add("<gray>Живой нектар ягод и солнечной росы.</gray>");
                 lore.add("");
                 lore.add("<white>• Выпей (ПКМ):</white>");
-                lore.add("<pink>  ✦ Регенерация II на 10 секунд</pink>");
+                lore.add("<#FF7EB6>  ✦ Регенерация II на 10 секунд</#FF7EB6>");
                 lore.add("<gold>  ✦ Насыщение на 2 секунды</gold>");
                 lore.add("<gray>    (полная сытость — шкала голода!)</gray>");
             }
@@ -204,7 +204,7 @@ public class ItemManager implements Listener {
             p.setSaturation(20.0f);
             p.getWorld().spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER, p.getLocation().add(0, 1, 0), 20);
             p.getWorld().playSound(p.getLocation(), Sound.ENTITY_PLAYER_BURP, 0.7f, 1.3f);
-            p.sendActionBar(Util.mm("<pink>Сок жизни:</pink> <green>Регенерация II</green> <gray>и</gray> <gold>сытость!</gold>"));
+            p.sendActionBar(Util.mm("<#FF7EB6>Сок жизни:</#FF7EB6> <green>Регенерация II</green> <gray>и</gray> <gold>сытость!</gold>"));
         } else if (t == BotanicItemType.HERBAL_SHIELD) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION,
                     SHIELD_ABSORPTION_DURATION, SHIELD_ABSORPTION_AMPLIFIER, true, true, true), true);

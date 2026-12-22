@@ -1,5 +1,6 @@
 package rpg.harness;
 
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
@@ -38,11 +39,17 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.permissions.PermissionAttachment;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
+import org.bukkit.util.Vector;
 import ru.botanic.RPGPlugin;
+import ru.botanic.Util;
+import ru.botanic.ability.NatureMagicAbilities;
+import ru.botanic.model.AbilityCatalog;
+import ru.botanic.model.AbilityInfo;
 import ru.botanic.ability.AbilityManager;
 import ru.botanic.gui.BotanicGuiHolder;
 import ru.botanic.items.BotanicItemType;
@@ -70,6 +77,9 @@ public class RpgHarness extends JavaPlugin implements CommandExecutor {
     private World w;
     private long pendingNum1;
     private double pendingHp;
+    private double pendingSpd1;
+    private long forestStartMs;
+    private Location gardenLoc;
 
     private static class Step {
         final String name;
@@ -487,7 +497,6 @@ public class RpgHarness extends JavaPlugin implements CommandExecutor {
         });
         add("check pet XP, breed, fish", 30, () -> {
             ok(rpg.getProfiles().get(p).getXp() == pendingNum1, "xp: за убийство прирученного питомца 0 XP");
-
             long bBreed = rpg.getProfiles().get(p).getXp();
             Cow c1 = w.spawn(p.getLocation().clone().add(3, 0, 3), Cow.class);
             Cow c2 = w.spawn(p.getLocation().clone().add(4, 0, 3), Cow.class);
@@ -724,7 +733,7 @@ public class RpgHarness extends JavaPlugin implements CommandExecutor {
             boolean okCmd = Bukkit.dispatchCommand(p, "rpg cast spirit");
             boolean hasSpirit = rpg.getAbilities().magic().hasActiveSpirit(p.getUniqueId());
             long cd = rpg.getAbilities().cooldownRemaining(p, AbilityManager.CD_SPIRIT);
-            ok(okCmd && hasSpirit && cd > 590_000L, "L10: /rpg cast spirit призывает Духа (КД 10 мин; cd=" + cd + ")");
+            ok(okCmd && hasSpirit && cd <= 120_000L && cd > 110_000L, "L10: /rpg cast spirit призывает Духа на 30 с (новый КД 2 мин / 120 с, а не 10 мин; cd=" + cd + ")");
 
             int h = rpg.getAbilities().magic().spiritHarvestAround(p.getLocation());
             ok(h >= 2 && wBlock(px - 3, 110, pz).getType() == Material.AIR, "L10: Дух собирает зрелый урожай в радиусе 5 (собрано=" + h + ")");
@@ -1233,6 +1242,387 @@ public class RpgHarness extends JavaPlugin implements CommandExecutor {
                     "7 классовых предметов созданы, у всех PDC botanic_item=<id> и class_only=BOTANIC (" + names.toString().trim() + ")");
         });
 
+        // ==================== НОВЫЕ ПРОВЕРКИ ПО ИТОГАМ ПРАВОК (текст, дух 2 мин, боссбар, Лес x2/x5) ====================
+        add("new texts: каталог умений и лор предметов чистые и короткие", 3, () -> {
+            List<String> errs = new ArrayList<>();
+            List<AbilityInfo> all = AbilityCatalog.all();
+            if (all.size() != 20) errs.add("каталог имеет " + all.size() + " умений вместо 20");
+            for (AbilityInfo info : all) {
+                for (String sl : info.getSummaryLines()) {
+                    checkCatalogLine(sl, "L" + info.getLevel() + " summary", errs);
+                }
+                for (String dl : info.getDetailLines()) {
+                    checkCatalogLine(dl, "L" + info.getLevel() + " detail", errs);
+                }
+                for (String sc : new String[]{info.getName(), info.getTypeLabel(), info.getActivationHint()}) {
+                    if (!cleanPlain(sc)) errs.add("нечистая строка каталога L" + info.getLevel() + ": " + sc);
+                }
+            }
+            // Конкретные тексты новых параметров:
+            AbilityInfo sp10 = AbilityCatalog.byLevel(10);
+            String l10Summary = plainText(Util.mm(String.join(" ", sp10.getSummaryLines())));
+            String l10All = plainText(Util.mm(String.join(" ", sp10.getDetailLines()))) + " " + sp10.getTypeLabel() + " " + l10Summary;
+            if (!l10All.contains("2 мин") || !l10All.contains("30") || !l10All.contains("радиусе 5") || !l10All.contains("1,5") || l10All.contains("10 мин")) {
+                errs.add("L10 каталог должен сходиться с кодом (30 с, радиус 5, шаг 1,5 с, КД 2 мин без 10 мин): " + l10All);
+            }
+
+            StringBuilder sphereLore = new StringBuilder();
+            for (BotanicItemType t : BotanicItemType.values()) {
+                ItemStack it = rpg.getItems().create(t, 1);
+                if (it == null || it.getItemMeta() == null) { errs.add("пустой предмет " + t); continue; }
+                String nm = plainText(it.displayName());
+                if (!cleanPlain(nm) || nm.isEmpty() || nm.contains("PDC") || nm.contains("Админ")) errs.add("плохое имя предмета " + t.getId() + ": " + nm);
+                List<Component> lr = it.lore();
+                if (lr != null) {
+                    for (Component c : lr) {
+                        String pl = plainText(c);
+                        if (!cleanPlain(pl) || pl.contains("PDC") || pl.contains("Админ") || pl.toLowerCase(Locale.ROOT).contains("admin")) {
+                            errs.add("плохая строка лора " + t.getId() + " (len=" + pl.length() + "): " + pl);
+                        }
+                        if (t == BotanicItemType.NATURE_SPHERE) sphereLore.append(pl).append(' ');
+                    }
+                }
+            }
+            String slAll = sphereLore.toString();
+            if (!slAll.contains("×2") || !slAll.contains("×5")) errs.add("в лоре Сферы должны быть ×2 и ×5: " + slAll);
+
+            String l20Det = plainText(Util.mm(String.join(" ", AbilityCatalog.byLevel(20).getDetailLines())));
+            if (!l20Det.contains("×2") || !l20Det.contains("×5")) errs.add("L20 detailLines должны описывать ×2 и ×5: " + l20Det);
+
+            ok(errs.isEmpty(), "тексты: каталог (20 умений) и лор всех 7 предметов чистые (без <...>/pink/§/\\n/PDC), L10 КД 2 мин, Сфера/Лес описывают ×2 бег и ×5 плавание" + (errs.isEmpty() ? "" : " ERR=" + errs));
+        });
+
+        add("new GUI: без Админ-выдачи, PDC-тега и сырых тегов даже для админа", 5, () -> {
+            List<String> errs = new ArrayList<>();
+            PermissionAttachment att = p.addAttachment(this, "rpgplugin.admin", true);
+            try {
+                boolean permGiven = p.hasPermission("rpgplugin.admin");
+
+                rpg.getGui().openItems(p);
+                Inventory itemsInv = p.getOpenInventory().getTopInventory();
+                boolean slotsOk = "items".equals(holderScreen(p)) && itemsInv.getItem(13) != null && itemsInv.getItem(49) != null;
+                for (int s = 19; s <= 25; s++) {
+                    if (itemsInv.getItem(s) == null || itemsInv.getItem(s).getType() == Material.AIR) slotsOk = false;
+                }
+                if (!slotsOk) errs.add("слоты витрины items изменились");
+                checkInventoryItemsClean(itemsInv, "openItems", true, errs);
+                checkInventoryTitleClean("openItems", errs);
+
+                rpg.getAbilities().clearCooldown(p, AbilityManager.CD_SPIRIT);
+                rpg.getGui().openActives(p);
+                Inventory actInv = p.getOpenInventory().getTopInventory();
+                String spLore = lorePlainText(actInv.getItem(19));
+                String foLore = lorePlainText(actInv.getItem(23));
+                if (!spLore.contains("КД 2 мин") || !spLore.contains("30 с") || !spLore.contains("Радиус 5") || spLore.contains("10 мин")) {
+                    errs.add("openActives слот 19 (дух) не показывает 30 с / Радиус 5 / КД 2 мин: " + spLore);
+                }
+                if (!foLore.contains("×2") || !foLore.contains("×5")) errs.add("openActives слот 23 (Лес) не показывает ×2 и ×5: " + foLore);
+                checkInventoryItemsClean(actInv, "openActives", false, errs);
+                checkInventoryTitleClean("openActives", errs);
+
+                rpg.getGui().openHub(p);
+                checkInventoryItemsClean(p.getOpenInventory().getTopInventory(), "openHub", false, errs);
+
+                rpg.getGui().openAbilities(p);
+                Inventory abInv = p.getOpenInventory().getTopInventory();
+                checkInventoryItemsClean(abInv, "openAbilities", false, errs);
+                boolean no10minAbilities = true;
+                for (ItemStack it : abInv.getContents()) {
+                    String l = lorePlainText(it);
+                    if (l.contains("10 мин")) no10minAbilities = false;
+                }
+                if (!no10minAbilities) errs.add("в openAbilities встречается старый КД 10 мин");
+
+                for (int lv : new int[]{10, 15, 20}) {
+                    rpg.getGui().openAbilityDetail(p, lv);
+                    Inventory dInv = p.getOpenInventory().getTopInventory();
+                    checkInventoryItemsClean(dInv, "detail L" + lv, false, errs);
+                }
+                ok(errs.isEmpty(), "GUI: даже с правом rpgplugin.admin (" + permGiven + ") нет блока «Админ-выдача», нет PDC-тега/«защиты кода», нет <pink>/<ник>/§/«10 мин»; в actives ×2/×5 и КД 2 мин"
+                        + (errs.isEmpty() ? "" : " ERR=" + errs));
+            } finally {
+                p.removeAttachment(att);
+                p.closeInventory();
+            }
+        });
+
+        add("new arena: готовим чистый сухой участок под Лес/Духа/бары", 12, () -> {
+            rpg.getAbilities().clearPlayerAbilities(p, false);
+            rpg.getAbilities().clearPlayerAbilities(p2, false);
+            rpg.getProfiles().resetProfile(p);
+            rpg.getProfiles().resetProfile(p2);
+            rpg.getClasses().chooseClass(p, RpgClass.BOTANIC);
+            setLevel(p, 20);
+
+            gardenLoc = new Location(w, home.getX() - 35, home.getY(), home.getZ() - 35);
+            int gx = gardenLoc.getBlockX(), gz = gardenLoc.getBlockZ(), gy = gardenLoc.getBlockY();
+            for (int dx = -10; dx <= 10; dx++) {
+                for (int dz = -10; dz <= 10; dz++) {
+                    placeBlock(w.getBlockAt(gx + dx, gy - 1, gz + dz), Material.STONE);
+                    for (int dy = 0; dy <= 8; dy++) {
+                        w.getBlockAt(gx + dx, gy + dy, gz + dz).setType(Material.AIR, false);
+                    }
+                }
+            }
+            resetPos(p, -35, -35);
+            resetPos(p2, 42, 42);
+            rpg.getAbilities().clearCooldown(p, AbilityManager.CD_SPIRIT);
+            rpg.getAbilities().clearCooldown(p, AbilityManager.CD_BLOOM);
+            rpg.getAbilities().clearCooldown(p, AbilityManager.CD_FOREST);
+            ok(rpg.getProfiles().get(p).isBotanic() && rpg.getProfiles().get(p).getLevel() == 20
+                            && !p.isInWater() && countAllBossBars(p) == 0 && countAllBossBars(p2) == 0,
+                    "arena: Ботаник ур. 20 на сухом STONE, у обоих тестовых игроков 0 активных боссбаров");
+        });
+
+        add("new Forest: запуск на 20 с (+ симбиоз от активного духа, КД духа 120 с)", 6, () -> {
+            resetPos(p, -35, -35);
+            rpg.getAbilities().refreshModifiers(p);
+            boolean sp = rpg.getAbilities().magic().summonSpirit(p);
+            rpg.getAbilities().refreshModifiers(p);
+            pendingSpd1 = p.getAttribute(Attribute.MOVEMENT_SPEED).getValue(); // сразу с учётом симбиоза L16 от духа
+            boolean bl = rpg.getAbilities().magic().activateBloom(p);
+            boolean fo = rpg.getAbilities().magic().activateForest(p);
+            forestStartMs = System.currentTimeMillis();
+            ok(sp && bl && fo && pendingSpd1 > 0.10,
+                    "Лес+дух+цветение: все 3 активности запущены одновременно (дух=" + sp + ", цветение=" + bl + ", Лес=" + fo
+                            + ", speed до Леса с симбиозом=" + String.format(Locale.ROOT, "%.4f", pendingSpd1) + ")");
+        });
+
+        add("new BossBar #1: 3 умения — строго 1 бар, Лес x2 на суше поверх Симбиоза", 6, () -> {
+            List<String> errs = new ArrayList<>();
+            if (!rpg.getAbilities().magic().isForestActive(p.getUniqueId())) errs.add("Лес не активен");
+            if (!rpg.getAbilities().magic().isBloomActive(p.getUniqueId())) errs.add("Цветение не активно");
+            if (!rpg.getAbilities().magic().hasActiveSpirit(p.getUniqueId())) errs.add("Дух не активен");
+
+            List<BossBar> bars = activeBossBarsOf(p);
+            if (bars.size() != 1) errs.add("на экране у игрока боссбаров=" + bars.size() + " (должно быть строго 1 при 3 умениях!)");
+            if (!rpg.getAbilities().magic().hasTrackedBossBar(p.getUniqueId())) errs.add("бар не отслеживается в плагине");
+            if (!bars.isEmpty()) {
+                String bname = plainText(bars.get(0).name());
+                if (!bname.contains("Лес") || !cleanPlain(bname)) errs.add("текст бара Леса нечистый: " + bname);
+            }
+
+            double landSpd = p.getAttribute(Attribute.MOVEMENT_SPEED).getValue();
+            boolean hasLandMod = rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSpeedKey());
+            boolean hasSymMod = rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.key("symbiosis_speed"));
+            boolean hasWaterSpeedMod = rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSwimSpeedKey());
+            if (p.isInWater()) errs.add("игрок не должен быть в воде на сухом полу");
+            if (!hasLandMod) errs.add("нет модификатора ult_forest_speed на суше");
+            if (hasWaterSpeedMod) errs.add("водный модификатор скорости висит на суше");
+            if (!hasSymMod) errs.add("модификатор Симбиоза L16 пропал!");
+            if (Math.abs(landSpd - pendingSpd1 * 2.0) > 0.003) {
+                errs.add(String.format(Locale.ROOT, "скорость на суше=%.5f, ожидалось ×2 от %.5f (%.5f)", landSpd, pendingSpd1, pendingSpd1 * 2.0));
+            }
+            ok(errs.isEmpty(), "Лес на суше: MOVEMENT_SPEED ×2 (" + String.format(Locale.ROOT, "%.4f", landSpd) + " вместо " + String.format(Locale.ROOT, "%.4f", pendingSpd1)
+                    + "), Симбиоз L16 сохранён, а при 3 активных умениях на экране ровно 1 чистый бар без <pink>"
+                    + (errs.isEmpty() ? "" : " ERR=" + errs));
+        });
+
+        add("new Forest pool: переносим в воду для проверки ×5 плавания", 12, () -> {
+            // Построим отдельный закрытый бассейн 9×9 со стеклянными стенками на полу участка (в стороне от сухой точки)
+            int wx = gardenLoc.getBlockX() + 5;
+            int wz = gardenLoc.getBlockZ() + 5;
+            int gy = home.getBlockY(); // 110: пол STONE на gy-1 (верхняя грань gy), вода на gy..gy+2
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dz = -4; dz <= 4; dz++) {
+                    boolean wall = (Math.abs(dx) == 4 || Math.abs(dz) == 4);
+                    placeBlock(w.getBlockAt(wx + dx, gy - 1, wz + dz), Material.STONE);
+                    for (int dy = 0; dy <= 2; dy++) {
+                        w.getBlockAt(wx + dx, gy + dy, wz + dz).setType(wall ? Material.GLASS : Material.WATER, false);
+                    }
+                    w.getBlockAt(wx + dx, gy + 3, wz + dz).setType(Material.AIR, false);
+                    w.getBlockAt(wx + dx, gy + 4, wz + dz).setType(Material.AIR, false);
+                }
+            }
+            Location inWaterLoc = new Location(w, wx + 0.5, gy + 1.0, wz + 0.5);
+            p.teleport(inWaterLoc);
+            p.setVelocity(new Vector(0, 0, 0));
+            ok(true, "pool setup: игрок перемещён в воду во время действия Леса (" + wx + ", " + wz + ")");
+        });
+
+        add("new Forest water: модификаторы плавания в воде и ×2 снят", 12, () -> {
+            List<String> errs = new ArrayList<>();
+            if (!p.isInWater()) errs.add("p.isInWater() = false (не вошёл в бассейн!)");
+            if (!rpg.getAbilities().magic().isForestActive(p.getUniqueId())) errs.add("Лес не активен в воде");
+
+            double effVal = p.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY).getValue();
+            double msVal = p.getAttribute(Attribute.MOVEMENT_SPEED).getValue();
+            if (!rpg.getAbilities().playerHasModifier(p, Attribute.WATER_MOVEMENT_EFFICIENCY, rpg.getAbilities().forestSwimEffKey())) {
+                errs.add("нет модификатора ult_forest_swim_eff в воде");
+            }
+            if (Math.abs(effVal - 1.0) > 1e-6) errs.add("WATER_MOVEMENT_EFFICIENCY=" + effVal + " вместо 1.0");
+            if (!rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSwimSpeedKey())) {
+                errs.add("нет модификатора ult_forest_swim_speed в воде");
+            }
+            if (Math.abs(msVal - 0.3687) > 0.01) errs.add("MOVEMENT_SPEED в воде=" + msVal + " (ожидали ~0.3687 для x5 плавания)");
+            if (rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSpeedKey())) {
+                errs.add("сухопутный модификатор ult_forest_speed не снят в воде");
+            }
+            if (countAllBossBars(p) != 1) errs.add("бар в воде пропал или задвоился: " + countAllBossBars(p));
+
+            ok(errs.isEmpty(), "Лес в воде: WATER_MOVEMENT_EFFICIENCY=1.0 и водная скорость настроена под ×5 плавания (swim eff и speed модификаторы активны), а сухопутный ×2 снят"
+                    + (errs.isEmpty() ? "" : " ERR=" + errs));
+
+            // Возвращаем игрока обратно на сухой пол (очистим под ним место от возможной воды — бассейн на (+5,+5), игрок встаёт в (garden x, z) где чистый STONE)
+            resetPos(p, -35, -35);
+            p.setVelocity(new Vector(0, 0, 0));
+        });
+
+        add("new Forest land again: возврат на сушу вернул ×2", 300, () -> {
+            rpg.getAbilities().refreshModifiers(p);
+            double landSpd = p.getAttribute(Attribute.MOVEMENT_SPEED).getValue();
+            boolean okLand = !p.isInWater()
+                    && rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSpeedKey())
+                    && !rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSwimSpeedKey())
+                    && !rpg.getAbilities().playerHasModifier(p, Attribute.WATER_MOVEMENT_EFFICIENCY, rpg.getAbilities().forestSwimEffKey())
+                    && Math.abs(landSpd - pendingSpd1 * 2.0) < 0.004;
+            ok(okLand, "переключение вода→суша: на суше снова ровно ×2 (" + String.format(Locale.ROOT, "%.4f", landSpd) + "), водные модификаторы сняты");
+            // delayAfter этой ступени = 300 тиков (>=15 с): следующая проверка на t >= 16.9 с после старта
+        });
+
+        add("new BossBar after Bloom (15s): Цветение кончилось — не висит", 90, () -> {
+            long elapsed = System.currentTimeMillis() - forestStartMs;
+            List<BossBar> bars = activeBossBarsOf(p);
+            String bname = bars.isEmpty() ? "(пусто)" : plainText(bars.get(0).name());
+            ok(elapsed >= 15_500L && !rpg.getAbilities().magic().isBloomActive(p.getUniqueId())
+                            && bars.size() == 1 && bname.contains("Лес") && !bname.contains("Цветение"),
+                    "Боссбар после «Цветения» (15 с): Цветение исчезло с экрана (нет лишнего/залипшего бара!), единый бар продолжает показывать Лес (bars="
+                            + bars.size() + ", text=\"" + bname + "\")");
+        });
+
+        add("new BossBar & speed after Forest 20s: бар Леса исчезает, скорость откатывается, Симбиоз цел", 230, () -> {
+            long elapsed = System.currentTimeMillis() - forestStartMs;
+            List<String> errs = new ArrayList<>();
+            boolean forestStill = rpg.getAbilities().magic().isForestActive(p.getUniqueId());
+            boolean spiritStill = rpg.getAbilities().magic().hasActiveSpirit(p.getUniqueId());
+            if (elapsed < 20_500L || forestStill) errs.add("Лес не завершился к 21+ с (elapsed=" + elapsed + ")");
+            if (!spiritStill) errs.add("Дух 30 с завершился раньше времени в проверке 21 с");
+
+            if (rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSpeedKey())
+                    || rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSwimSpeedKey())
+                    || rpg.getAbilities().playerHasModifier(p, Attribute.WATER_MOVEMENT_EFFICIENCY, rpg.getAbilities().forestSwimEffKey())) {
+                errs.add("после окончания Леса остался его модификатор скорости!");
+            }
+            double spdAfter = p.getAttribute(Attribute.MOVEMENT_SPEED).getValue();
+            if (Math.abs(spdAfter - pendingSpd1) > 0.004) {
+                errs.add(String.format(Locale.ROOT, "скорость после Леса %.5f не вернулась к %.5f", spdAfter, pendingSpd1));
+            }
+            if (!rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.key("symbiosis_speed"))) {
+                errs.add("Симбиоз L16 пропал после снятия ульты Лес!");
+            }
+
+            List<BossBar> bars = activeBossBarsOf(p);
+            if (bars.size() != 1) errs.add("после завершения Леса баров на игроке должно быть 1 (оставшийся дух), факт=" + bars.size());
+            if (!bars.isEmpty()) {
+                String bn = plainText(bars.get(0).name());
+                if (!bn.contains("Дух Природы") || !cleanPlain(bn)) errs.add("бар после Леса показывает не духа или грязный текст: " + bn);
+            }
+
+            // Имя Духа Природы — без «§a» и без сырых тегов
+            Allay spiritAl = findSpiritAllay(p);
+            if (spiritAl == null) {
+                errs.add("сущность Аллая духа не найдена");
+            } else {
+                String nm = plainText(spiritAl.customName());
+                if (!nm.equals("✦ Дух Природы") || nm.contains("§") || nm.contains("<")) errs.add("имя Аллая духа = '" + nm + "'");
+            }
+
+            ok(errs.isEmpty(), "Через 20+ с ульта «Лес» закончилась сама: её боссбар убран с экрана (показывается только бар Духа, 1 шт.), бонус скорости ×2/×5 снят, а Симбиоз L16 и Дух (30 с) продолжают работать! Имя духа чистое: «"
+                    + (spiritAl != null ? plainText(spiritAl.customName()) : "?") + "»" + (errs.isEmpty() ? "" : " ERR=" + errs));
+        });
+
+        add("new BossBar after Spirit 30s: дух закончился сам — бар полностью исчез!", 8, () -> {
+            long elapsed = System.currentTimeMillis() - forestStartMs;
+            List<String> errs = new ArrayList<>();
+            boolean spiritActive = rpg.getAbilities().magic().hasActiveSpirit(p.getUniqueId());
+            if (elapsed < 31_000L || spiritActive) errs.add("Дух не завершился к 32+ с (elapsed=" + elapsed + ")");
+            int barsLeft = countAllBossBars(p);
+            if (barsLeft != 0) errs.add("ПОЛОСКА ЗАВИСЛА! На игроке осталось активных боссбаров: " + barsLeft);
+            if (rpg.getAbilities().magic().hasTrackedBossBar(p.getUniqueId())) errs.add("бар остался в карте bossBars плагина");
+            if (findSpiritAllay(p) != null) errs.add("сущность Духа не удалилась по окончании 30 с");
+
+            long cdLeft = rpg.getAbilities().cooldownRemaining(p, AbilityManager.CD_SPIRIT);
+            if (cdLeft < 80_000L || cdLeft > 95_000L) {
+                errs.add("остаток КД духа через ~33 с от призыва = " + cdLeft + " мс (ожидалось ~87 с при КД 2 мин)");
+            }
+            ok(errs.isEmpty(), "Через 30+ с Дух Природы закончился сам: BossBar ПОЛНОСТЬЮ исчез с экрана (activeBossBars="
+                    + barsLeft + "), сущность удалена, откат идёт от 2 минут (осталось " + String.format(Locale.ROOT, "%.1f", cdLeft / 1000.0)
+                    + " с из 120 с, а не из 10 минут)" + (errs.isEmpty() ? "" : " ERR=" + errs));
+        });
+
+        add("new cleanup: PlayerQuitEvent скрывает бар, сброс класса и onDisable-очистка", 2, () -> {
+            rpg.getAbilities().clearPlayerAbilities(p, false);
+            List<String> errs = new ArrayList<>();
+
+            // 1) Создаём бар у игрока и проверяем, что PlayerQuitEvent (реальный обработчик плагина onQuit) сразу его скрывает
+            setLevel(p, 15);
+            rpg.getAbilities().clearCooldown(p, AbilityManager.CD_BLOOM);
+            boolean bAct = rpg.getAbilities().magic().activateBloom(p);
+            int barsBeforeQuit = countAllBossBars(p);
+            Bukkit.getPluginManager().callEvent(new org.bukkit.event.player.PlayerQuitEvent(p, Component.text("htest-quit-sim")));
+            if (!bAct || barsBeforeQuit != 1 || countAllBossBars(p) != 0
+                    || rpg.getAbilities().magic().hasTrackedBossBar(p.getUniqueId())) {
+                errs.add("PlayerQuitEvent не скрыл бар: было=" + barsBeforeQuit + ", стало=" + countAllBossBars(p));
+            }
+
+            // 2) Возвращаем умение и активный Лес → /rpg admin reset (resetProfile) тоже снимает всё мгновенно
+            rpg.getProfiles().resetProfile(p);
+            rpg.getClasses().chooseClass(p, RpgClass.BOTANIC);
+            setLevel(p, 20);
+            rpg.getAbilities().clearCooldown(p, AbilityManager.CD_FOREST);
+            resetPos(p, -35, -35);
+            boolean foAct = rpg.getAbilities().magic().activateForest(p);
+            boolean spdBeforeReset = rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSpeedKey());
+            int barsBeforeReset = countAllBossBars(p);
+            rpg.getProfiles().resetProfile(p);
+            if (!foAct || !spdBeforeReset || barsBeforeReset != 1
+                    || countAllBossBars(p) != 0
+                    || rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSpeedKey())
+                    || rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSwimSpeedKey())
+                    || rpg.getAbilities().playerHasModifier(p, Attribute.WATER_MOVEMENT_EFFICIENCY, rpg.getAbilities().forestSwimEffKey())) {
+                errs.add("resetProfile не убрал бар или бонусы скорости Леса");
+            }
+
+            // 3) Два игрока с активными барами → cleanupAllOnDisable + removeAllModifiers (как в RPGPlugin.onDisable)
+            rpg.getClasses().chooseClass(p, RpgClass.BOTANIC);
+            setLevel(p, 20);
+            rpg.getAbilities().clearCooldown(p, AbilityManager.CD_FOREST);
+            resetPos(p, -35, -35);
+            rpg.getAbilities().magic().activateForest(p);
+
+            rpg.getClasses().chooseClass(p2, RpgClass.BOTANIC);
+            setLevel(p2, 15);
+            resetPos(p2, -33, -33);
+            rpg.getAbilities().clearCooldown(p2, AbilityManager.CD_BLOOM);
+            rpg.getAbilities().magic().activateBloom(p2);
+
+            int barsBeforeDisableClean = countAllBossBars(p) + countAllBossBars(p2);
+            ok(barsBeforeDisableClean == 2 && rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSpeedKey()),
+                    "cleanup подготовка: у двух игроков по 1 активному бару (всего 2) и активная скорость Леса — готовы к проверке onDisable-очистки");
+
+            rpg.getAbilities().magic().cleanupAllOnDisable();
+            for (Player pl : Bukkit.getOnlinePlayers()) {
+                rpg.getAbilities().removeAllModifiers(pl);
+            }
+            pendingSpd1 = barsBeforeDisableClean;
+            p.getInventory().setItemInMainHand(new ItemStack(Material.AIR));
+        });
+
+        add("new cleanup verify: после очистки 0 баров и 0 модификаторов", 3, () -> {
+            rpg.getAbilities().removeAllModifiers(p);
+            rpg.getAbilities().removeAllModifiers(p2);
+            int left = countAllBossBars(p) + countAllBossBars(p2);
+            boolean noSpeed = !rpg.getAbilities().playerHasModifier(p, Attribute.MOVEMENT_SPEED, rpg.getAbilities().forestSpeedKey())
+                    && !rpg.getAbilities().playerHasModifier(p, Attribute.WATER_MOVEMENT_EFFICIENCY, rpg.getAbilities().forestSwimEffKey());
+            ok(left == 0 && rpg.getAbilities().magic().trackedBossBarCount() == 0 && noSpeed,
+                    "onDisable-очистка (cleanupAllOnDisable + removeAllModifiers): все боссбары скрыты (на игроках осталось=" + left + ", в карте=" + rpg.getAbilities().magic().trackedBossBarCount() + "), модификаторы скорости сняты");
+            rpg.getAbilities().magic().tickMagic();
+            ok(countAllBossBars(p) == 0 && countAllBossBars(p2) == 0 && rpg.getAbilities().magic().trackedBossBarCount() == 0,
+                    "после очистки ни следующий тик, ни рестарт эффектов не возвращают «сирот»-баров на экран");
+            rpg.getProfiles().resetProfile(p);
+            rpg.getProfiles().resetProfile(p2);
+        });
+
         add("Admin reset wipes class & XP, then re-choose works", 10, () -> {
             rpg.getAbilities().setRng(savedRng);
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rpg admin reset " + p.getName());
@@ -1290,6 +1680,97 @@ public class RpgHarness extends JavaPlugin implements CommandExecutor {
             rpg.getProfiles().resetProfile(p);
             rpg.getProfiles().resetProfile(p2);
         });
+    }
+
+    // ============================ HELPERS (новые проверки текста и баров) ============================
+
+    private String plainText(Component c) {
+        return c == null ? "" : PlainTextComponentSerializer.plainText().serialize(c);
+    }
+
+    private boolean cleanPlain(String s) {
+        if (s == null) return true; // пустые лоры не проверяются
+        String low = s.toLowerCase(Locale.ROOT);
+        return !s.contains("<") && !s.contains(">") && !s.contains("§")
+                && !s.contains("\n") && !s.contains("10 мин") && !low.contains("pink");
+    }
+
+    private boolean cleanInventoryText(String s) {
+        if (s == null) return true;
+        String low = s.toLowerCase(Locale.ROOT);
+        return cleanPlain(s) && !low.contains("pdc") && !low.contains("admin")
+                && !s.contains("Админ") && !low.contains("защиту кода");
+    }
+
+    private void checkCatalogLine(String line, String label, List<String> errs) {
+        try {
+            Component c = Util.mm(line);
+            String pl = plainText(c);
+            if (!cleanPlain(pl)) errs.add(label + " нечистый после mm: '" + pl + "'");
+        } catch (Throwable t) {
+            errs.add(label + " Exception при MiniMessage: " + t);
+        }
+    }
+
+    private String lorePlainText(ItemStack it) {
+        if (it == null) return "";
+        StringBuilder sb = new StringBuilder();
+        List<Component> lr = it.lore();
+        if (lr != null) {
+            for (Component c : lr) sb.append(plainText(c)).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private void checkInventoryItemsClean(Inventory inv, String label, boolean forbidAdminToo, List<String> errs) {
+        for (int slot = 0; slot < inv.getSize(); slot++) {
+            ItemStack it = inv.getItem(slot);
+            if (it == null || it.getType() == Material.AIR) continue;
+            String nm = plainText(it.displayName());
+            String lrRaw = "";
+            List<Component> lr = it.lore();
+            if (lr != null) {
+                for (Component c : lr) {
+                    String pl = plainText(c);
+                    if (!cleanPlain(pl) || (forbidAdminToo && !cleanInventoryText(pl))) {
+                        errs.add(label + " слот " + slot + " грязный лор: '" + pl + "'");
+                    }
+                    lrRaw = pl;
+                }
+            }
+            if (forbidAdminToo ? !cleanInventoryText(nm) : !cleanPlain(nm)) {
+                errs.add(label + " слот " + slot + " грязное имя: '" + nm + "'");
+            }
+        }
+    }
+
+    private void checkInventoryTitleClean(String label, List<String> errs) {
+        String t = plainText(p.getOpenInventory().title());
+        if (!cleanPlain(t) || !cleanInventoryText(t)) errs.add(label + " грязный заголовок окна: '" + t + "'");
+    }
+
+    private List<BossBar> activeBossBarsOf(Player pl) {
+        List<BossBar> list = new ArrayList<>();
+        try {
+            Iterable<? extends BossBar> it = pl.activeBossBars();
+            if (it != null) {
+                for (BossBar b : it) if (b != null) list.add(b);
+            }
+        } catch (Throwable ignored) {}
+        return list;
+    }
+
+    private int countAllBossBars(Player pl) {
+        return activeBossBarsOf(pl).size();
+    }
+
+    private Allay findSpiritAllay(Player owner) {
+        for (Allay al : w.getEntitiesByClass(Allay.class)) {
+            if (!al.isValid() || al.isDead()) continue;
+            String ownerId = al.getPersistentDataContainer().get(rpg.key("spirit"), PersistentDataType.STRING);
+            if (owner.getUniqueId().toString().equals(ownerId)) return al;
+        }
+        return null;
     }
 
     // ============================ HELPERS ============================

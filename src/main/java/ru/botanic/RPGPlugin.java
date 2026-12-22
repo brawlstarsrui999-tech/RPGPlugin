@@ -74,6 +74,7 @@ public final class RPGPlugin extends JavaPlugin {
         }, periodTicks, periodTicks);
 
         Bukkit.getScheduler().runTaskTimer(this, () -> abilities.tick(), 20L, 10L);
+        Bukkit.getScheduler().runTaskTimer(this, abilities::updateForestSpeed, 20L, 4L);
 
         getLogger().info("=========================================");
         getLogger().info(" RPGPlugin v" + getPluginMeta().getVersion() + " включён (Minecraft 1.21.11)!");

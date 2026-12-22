@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# Сборка RPGPlugin.jar для Paper 1.21.11 (Java 21).
+# Сборка RPGPlugin.jar для Paper 1.21.11 (Java 21) без Maven (альтернатива `mvn package`).
+# Переменные окружения (необязательно):
+#   PAPER_API_JAR   — путь к paper-api-1.21.11.jar
+#   COMPILE_CP_FILE — файл со списком jar через ':' (класспас компиляции)
+#   ECJ_JAR         — путь к ecj.jar (если javac недоступен)
+#   JAVA_BIN        — исполняемый java
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -7,43 +12,63 @@ BUILD_DIR="build/classes"
 rm -rf build
 mkdir -p "$BUILD_DIR"
 
-# Paper API 1.21.11 (ищем в переменной окружения PAPER_API_JAR или в соседних папках)
+# Paper API 1.21.11
 PAPER_JAR="${PAPER_API_JAR:-}"
 if [ -z "$PAPER_JAR" ] || [ ! -f "$PAPER_JAR" ]; then
   for cand in \
-    "/tmp/mclibs/paper-api-116.jar" \
     "$(pwd)/libs/paper-api.jar" \
-    "$HOME/.m2/repository/io/papermc/paper/paper-api/1.21.11-R0.1-SNAPSHOT/paper-api-1.21.11-R0.1-SNAPSHOT.jar"; do
+    "$(pwd)/.tools/libs/paper-api-1.21.11.jar" \
+    "$HOME/.m2/repository/io/papermc/paper/paper-api/1.21.11-R0.1-SNAPSHOT/paper-api-1.21.11-R0.1-SNAPSHOT.jar" \
+    "/tmp/cp-libs/00-paper-api.jar" \
+    "/tmp/mclibs/paper-api-116.jar"; do
     if [ -f "$cand" ]; then PAPER_JAR="$cand"; break; fi
   done
 fi
 
-CP_FILE="${COMPILE_CP_FILE:-/tmp/compile-cp.txt}"
-if [ -n "$PAPER_JAR" ] && [ -f "$CP_FILE" ]; then
-  FULL_CP="$PAPER_JAR:$(cat "$CP_FILE")"
-elif [ -n "$PAPER_JAR" ]; then
-  FULL_CP="$PAPER_JAR"
-else
-  FULL_CP="."
+CP_FILE="${COMPILE_CP_FILE:-}"
+if [ -z "$CP_FILE" ] || [ ! -f "$CP_FILE" ]; then
+  for cand in "/tmp/compile-cp.txt" "$(pwd)/.tools/cp.txt" "/tmp/cp.txt"; do
+    if [ -f "$cand" ]; then CP_FILE="$cand"; break; fi
+  done
 fi
 
-ECJ_JAR="${ECJ_JAR:-/tmp/mclibs/ecj-3.41.0.jar}"
-JAVA_BIN="java"
-if [ -x "/tmp/jdk21linux/jdk4py/java-runtime/bin/java" ]; then
-  JAVA_BIN="/tmp/jdk21linux/jdk4py/java-runtime/bin/java"
+FULL_CP="$PAPER_JAR"
+if [ -n "$CP_FILE" ] && [ -f "$CP_FILE" ]; then
+  if [ -n "$FULL_CP" ]; then FULL_CP="$FULL_CP:$(cat "$CP_FILE")"; else FULL_CP="$(cat "$CP_FILE")"; fi
+fi
+if [ -n "${CLASSPATH:-}" ]; then
+  if [ -n "$FULL_CP" ]; then FULL_CP="$FULL_CP:$CLASSPATH"; else FULL_CP="$CLASSPATH"; fi
+fi
+if [ -z "$FULL_CP" ]; then FULL_CP="."; fi
+
+ECJ_JAR="${ECJ_JAR:-}"
+if [ -z "$ECJ_JAR" ] || [ ! -f "$ECJ_JAR" ]; then
+  for cand in "$(pwd)/.tools/ecj.jar" "/tmp/ecjhome/ecj.jar" "/tmp/mclibs/ecj-3.41.0.jar"; do
+    if [ -f "$cand" ]; then ECJ_JAR="$cand"; break; fi
+  done
+fi
+
+if [ -z "${JAVA_BIN:-}" ] || [ ! -x "$JAVA_BIN" ]; then
+  if [ -x "/tmp/jdk21linux/jdk4py/java-runtime/bin/java" ]; then
+    JAVA_BIN="/tmp/jdk21linux/jdk4py/java-runtime/bin/java"
+  elif [ -x "/tmp/jdk-install/jdk4py/java-runtime/bin/java" ]; then
+    JAVA_BIN="/tmp/jdk-install/jdk4py/java-runtime/bin/java"
+  else
+    JAVA_BIN="$(command -v java || true)"
+  fi
 fi
 
 mapfile -t SOURCES < <(find src/main/java -name '*.java' | sort)
 
-if [ -f "$ECJ_JAR" ]; then
+if [ -n "$ECJ_JAR" ] && [ -f "$ECJ_JAR" ] && [ -n "$JAVA_BIN" ]; then
   echo "[build.sh] Компиляция через ECJ (-21)..."
   "$JAVA_BIN" -Dfile.encoding=UTF-8 -jar "$ECJ_JAR" -encoding UTF-8 -21 -proc:none -nowarn \
     -cp "$FULL_CP" -d "$BUILD_DIR" "${SOURCES[@]}"
 elif command -v javac >/dev/null 2>&1; then
   echo "[build.sh] Компиляция через javac --release 21..."
-  javac --release 21 -encoding UTF-8 -cp "$FULL_CP" -d "$BUILD_DIR" "${SOURCES[@]}"
+  javac --release 21 -encoding UTF-8 -proc:none -cp "$FULL_CP" -d "$BUILD_DIR" "${SOURCES[@]}"
 else
-  echo "[build.sh] Ошибка: не найден ни ECJ, ни javac! Укажите путь через ECJ_JAR." >&2
+  echo "[build.sh] Ошибка: не найден ни ECJ (ECJ_JAR + JAVA_BIN), ни javac! Для сборки используйте также mvn package." >&2
   exit 1
 fi
 

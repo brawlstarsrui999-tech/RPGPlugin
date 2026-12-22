@@ -43,7 +43,7 @@ public class ClassManager {
             String haveName = have != null ? have.getDisplayName() : pr.getClassId();
             p.sendActionBar(Util.mm("<gold>✔ Твой класс уже выбран: " + haveName + "</gold>"));
             p.sendMessage(Util.mm("<gold>✔ Ты уже выбрал класс <b>" + haveName
-                    + "</b>. Смена класса доступна только администратором (/rpg admin reset).</gold>"));
+                    + "</b>. Каждый игрок выбирает только один класс.</gold>"));
             p.getWorld().playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 1.1f);
             return false;
         }

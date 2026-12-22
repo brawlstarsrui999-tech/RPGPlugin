@@ -28,7 +28,7 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         if (args.length == 0) {
             if (!(sender instanceof Player p)) {
-                sender.sendMessage("RPGPlugin — команды администратора: /rpg admin <choose|xp|setxp|give|reset|info> ...");
+                sender.sendMessage("RPGPlugin — команды администратора: /rpg admin (choose, xp, setxp, give, reset, info)");
                 return true;
             }
             plugin.getGui().openMain(p);
@@ -74,7 +74,7 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 if (args.length < 2) {
-                    p.sendMessage(Util.mm("<yellow>Использование:</yellow> <green>/rpg cast <spirit|bloom|forest></green>"));
+                    p.sendMessage(Util.mm("<yellow>Использование:</yellow> <green>/rpg cast spirit</green>, <green>bloom</green> или <green>forest</green>"));
                     return true;
                 }
                 plugin.getAbilities().castNamed(p, args[1]);
@@ -94,11 +94,11 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
 
     private void handleAdmin(CommandSender sender, String[] args) {
         if (!isAdmin(sender)) {
-            sender.sendMessage(Util.mm("<red>✘ Нет прав на админ-команды (/rpg admin).</red>"));
+            sender.sendMessage(Util.mm("<red>✘ Нет прав.</red>"));
             return;
         }
         if (args.length < 2) {
-            sender.sendMessage(Util.mm("<yellow>Админ команды:</yellow> <white>/rpg admin choose|xp|setxp|give|reset|info</white>"));
+            sender.sendMessage(Util.mm("<yellow>Команды:</yellow> <white>choose, xp, setxp, give, reset, info</white>"));
             return;
         }
         String sub = args[1].toLowerCase(Locale.ROOT);
@@ -107,7 +107,7 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length < 3) {
-            sender.sendMessage(Util.mm("<yellow>Укажи ник игрока: /rpg admin " + sub + " <игрок></yellow>"));
+            sender.sendMessage(Util.mm("<yellow>Укажи ник игрока после команды «" + sub + "».</yellow>"));
             return;
         }
         Player target = Bukkit.getPlayerExact(args[2]);

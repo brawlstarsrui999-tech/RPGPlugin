@@ -50,6 +50,15 @@ import java.util.Set;
 import java.util.UUID;
 
 public class NatureMagicAbilities implements Listener {
+    /** L10 Дух Природы: работает 30 секунд, перезарядка 2 минуты (120 с), спокойный шаг работы 1,5 с (был 1 с). */
+    public static final long SPIRIT_DURATION_MS = 30_000L;
+    public static final long SPIRIT_COOLDOWN_MS = 120_000L;
+    public static final long SPIRIT_WORK_INTERVAL_MS = 1_500L;
+
+    /** L20 Ульта «Лес»: длительность 20 с, КД 2 мин (неизменно). */
+    public static final long FOREST_DURATION_MS = 20_000L;
+    public static final long FOREST_COOLDOWN_MS = 120_000L;
+
     private static final class SpiritSession {
         final UUID owner;
         final Location center;
@@ -199,13 +208,14 @@ public class NatureMagicAbilities implements Listener {
         allay.setInvulnerable(true);
         allay.setPersistent(false);
         allay.setSilent(false);
-        allay.setCustomName("§a✦ Дух Природы");
+        allay.customName(Util.mm("<green>✦ Дух Природы</green>"));
         allay.setCustomNameVisible(true);
         allay.getPersistentDataContainer().set(plugin.key("spirit"), PersistentDataType.STRING, p.getUniqueId().toString());
 
         long now = System.currentTimeMillis();
-        ab.startCooldown(p, AbilityManager.CD_SPIRIT, 600_000L); // 10 минут = 600 секунд
-        SpiritSession session = new SpiritSession(p.getUniqueId(), center, allay, now + 30_000L); // 30 секунд
+        ab.startCooldown(p, AbilityManager.CD_SPIRIT, SPIRIT_COOLDOWN_MS); // 2 минуты = 120 секунд
+        SpiritSession session = new SpiritSession(p.getUniqueId(), center, allay, now + SPIRIT_DURATION_MS); // 30 секунд
+        session.lastWorkAt = now; // первый рабочий цикл через спокойный шаг после стартовой посадки
         spirits.put(p.getUniqueId(), session);
 
         p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, spawnAt, 35);
@@ -214,8 +224,7 @@ public class NatureMagicAbilities implements Listener {
 
         // сразу засевает пустые грядки рядом, чтобы помощь была видна с первой секунды
         spiritPlantAround(center, p.getUniqueId());
-        showBar(p, BossBar.bossBar(Util.mm("<green>✦ Дух Природы трудится (30 с)</green>"),
-                1.0f, BossBar.Color.GREEN, BossBar.Overlay.PROGRESS));
+        updateBossBars(now);
         p.sendActionBar(Util.mm("<green>Дух Природы призван на 30 с!</green> <gray>Собирает урожай и сеет в радиусе 5.</gray>"));
         return true;
     }
@@ -287,6 +296,8 @@ public class NatureMagicAbilities implements Listener {
             s.entity.getWorld().spawnParticle(Particle.CLOUD, s.entity.getLocation(), 12);
             s.entity.remove();
         }
+        // Сразу обновляем/скрываем полоску на экране — бар не должен оставаться «сиротой» после духа
+        updateBossBars(System.currentTimeMillis());
     }
 
     // ==================== L11 ГРИБЫ И ТОПОР ДЛЯ ДЕРЕВЬЕВ ====================
@@ -519,7 +530,7 @@ public class NatureMagicAbilities implements Listener {
         }
         long cd = ab.cooldownRemaining(p, AbilityManager.CD_BLOOM);
         if (cd > 0) {
-            p.sendActionBar(Util.mm("<pink>Цветение ещё перезаряжается:</pink> <yellow>" + Util.fmtDuration(cd) + "</yellow>"));
+            p.sendActionBar(Util.mm("<#FF7EB6>Цветение ещё перезаряжается:</#FF7EB6> <yellow>" + Util.fmtDuration(cd) + "</yellow>"));
             return false;
         }
         long now = System.currentTimeMillis();
@@ -535,8 +546,9 @@ public class NatureMagicAbilities implements Listener {
         p.getWorld().spawnParticle(Particle.CHERRY_LEAVES, p.getLocation().add(0, 1.5, 0), 60);
         p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 15);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.4f);
-        p.sendMessage(Util.mm("<pink><b>✦ УЛЬТА «ЦВЕТЕНИЕ»!</b></pink> <gray>На 15 секунд в радиусе 10 блоков рост культур</gray> <pink>×3</pink><gray>, ты получаешь</gray> <pink>Регенерацию II!</pink>"));
+        p.sendMessage(Util.mm("<#FF7EB6><b>✦ УЛЬТА «ЦВЕТЕНИЕ»!</b></#FF7EB6> <gray>На 15 секунд в радиусе 10 блоков рост культур</gray> <#FF7EB6>×3</#FF7EB6><gray>, ты получаешь</gray> <#FF7EB6>Регенерацию II!</#FF7EB6>"));
         pulseBloomGrowth(p);
+        updateBossBars(now);
         return true;
     }
 
@@ -718,14 +730,18 @@ public class NatureMagicAbilities implements Listener {
             return false;
         }
         long now = System.currentTimeMillis();
-        ab.startCooldown(p, AbilityManager.CD_FOREST, 120_000L); // КД ульты «Лес» — 120 секунд
-        forestEnd.put(p.getUniqueId(), now + 20_000L); // 20 секунд жизни Леса
+        ab.startCooldown(p, AbilityManager.CD_FOREST, FOREST_COOLDOWN_MS); // КД ульты «Лес» — 120 секунд (2 мин)
+        forestEnd.put(p.getUniqueId(), now + FOREST_DURATION_MS); // 20 секунд жизни Леса
         forestLastPulse.put(p.getUniqueId(), now);
         pulseForest(p);
+        // Сразу даём бонус скорости (×2 бег по суше или ×5 плавание в воде) на 20 секунд
+        ab.refreshModifiers(p);
 
         p.getWorld().spawnParticle(Particle.CHERRY_LEAVES, p.getLocation().add(0, 1.5, 0), 100);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_AZALEA_PLACE, 1.0f, 0.8f);
-        p.sendMessage(Util.mm("<gradient:#38F9D7:#FFD700><b>✦ УЛЬТА «ЛЕС» РАСЦВЕТАЕТ НА 20 СЕКУНД!</b></gradient> <gray>Живые лозы-щиты, исцеление союзников и замедление врагов!</gray>"));
+        p.sendMessage(Util.mm("<gradient:#38F9D7:#FFD700><b>✦ УЛЬТА «ЛЕС» РАСЦВЕТАЕТ НА 20 СЕКУНД!</b></gradient>"));
+        p.sendMessage(Util.mm("<green>Щиты, исцеление союзников и замедление врагов!</green> <aqua>Скорость: ×2 бег • ×5 плавание!</aqua>"));
+        updateBossBars(now);
         return true;
     }
 
@@ -770,29 +786,28 @@ public class NatureMagicAbilities implements Listener {
     public void tickMagic() {
         long now = System.currentTimeMillis();
 
-        // 1. Духи Природы (30 с, радиус 5)
+        // 1. Духи Природы (30 с, радиус 5, КД 2 мин, спокойный шаг работы 1,5 с)
         for (UUID ownerId : List.copyOf(spirits.keySet())) {
             SpiritSession s = spirits.get(ownerId);
             if (s == null) continue;
             if (now >= s.endAt) {
-                endSpirit(ownerId);
+                endSpirit(ownerId); // также сразу скрывает бар через updateBossBars внутри endSpirit
                 Player owner = Bukkit.getPlayer(ownerId);
-                if (owner != null) {
-                    owner.sendActionBar(Util.mm("<gray>Дух Природы вернулся в лес... (перезарядка 10 мин)</gray>"));
+                if (owner != null && owner.isOnline()) {
+                    owner.sendActionBar(Util.mm("<gray>Дух Природы вернулся в лес... (перезарядка 2 мин)</gray>"));
                 }
                 continue;
             }
-            Player owner = Bukkit.getPlayer(ownerId);
-            // мягкое парение духа вокруг точки призыва
+            // мягкое спокойное парение духа вокруг точки призыва
             if (s.entity != null && s.entity.isValid() && s.center.getWorld() != null) {
-                double phase = now / 800.0;
+                double phase = now / 1300.0;
                 Location orbit = s.center.clone().add(Math.cos(phase) * 1.2, 1.7 + Math.sin(phase * 2.0) * 0.2, Math.sin(phase) * 1.2);
                 if (orbit.getWorld() != null && orbit.getWorld().isChunkLoaded(((int) orbit.getX()) >> 4, ((int) orbit.getZ()) >> 4)) {
                     s.entity.teleport(orbit);
                     s.entity.getWorld().spawnParticle(Particle.END_ROD, orbit, 1);
                 }
             }
-            if (now - s.lastWorkAt >= 1000L) {
+            if (now - s.lastWorkAt >= SPIRIT_WORK_INTERVAL_MS) {
                 s.lastWorkAt = now;
                 if (s.harvestTurn) {
                     spiritPlantAround(s.center, s.owner);
@@ -812,9 +827,8 @@ public class NatureMagicAbilities implements Listener {
                 bloomCenter.remove(id);
                 bloomLastPulse.remove(id);
                 Player p = Bukkit.getPlayer(id);
-                if (p != null) {
-                    hideMyBarIfOnlyOne(p);
-                    p.sendActionBar(Util.mm("<pink>«Цветение» завершилось — природа благодарит тебя!</pink>"));
+                if (p != null && p.isOnline()) {
+                    p.sendActionBar(Util.mm("<#FF7EB6>«Цветение» завершилось — природа благодарит тебя!</#FF7EB6>"));
                 }
                 continue;
             }
@@ -838,7 +852,11 @@ public class NatureMagicAbilities implements Listener {
                 forestEnd.remove(id);
                 forestLastPulse.remove(id);
                 Player p = Bukkit.getPlayer(id);
-                if (p != null) p.sendActionBar(Util.mm("<green>Ульта «Лес» завершена.</green>"));
+                if (p != null && p.isOnline()) {
+                    // Мгновенно снимаем временную скорость ×2 / ×5 (симбиоз и прочие модификаторы не трогаются)
+                    ab.refreshModifiers(p);
+                    p.sendActionBar(Util.mm("<green>Ульта «Лес» завершена.</green>"));
+                }
                 continue;
             }
             Player p = Bukkit.getPlayer(id);
@@ -890,90 +908,152 @@ public class NatureMagicAbilities implements Listener {
         // L11 Мицелий → Ночное зрение 10 с (также в FarmingAbilities для быстроты)
     }
 
+    /**
+     * Единый менеджер боссбаров плагина:
+     * — строго ОДИН объект BossBar на игрока (хранится в bossBars, никогда не перезаписывается новым без hide);
+     * — обход включает И ключи bossBars (даже если карты активных эффектов уже очищены!);
+     * — когда ни одно умение игрока не активно (now >= end), бар скрывается через p.hideBossBar(bar)
+     *   и удаляется из bossBars, поэтому на экране и у клиента он исчезает полностью и без «сирот».
+     */
     private void updateBossBars(long now) {
         Set<UUID> allIds = new HashSet<>();
+        allIds.addAll(bossBars.keySet());
+        allIds.addAll(spirits.keySet());
         allIds.addAll(bloomEnd.keySet());
         allIds.addAll(forestEnd.keySet());
-        allIds.addAll(spirits.keySet());
+
         for (UUID id : allIds) {
             Player p = Bukkit.getPlayer(id);
+            BossBar bar = bossBars.get(id);
+
+            Long bloomUntil = bloomEnd.get(id);
+            Long forestUntil = forestEnd.get(id);
+            SpiritSession s = spirits.get(id);
+            Long spiritUntil = (s != null) ? s.endAt : null;
+
+            boolean bActive = bloomUntil != null && now < bloomUntil;
+            boolean fActive = forestUntil != null && now < forestUntil;
+            boolean sActive = spiritUntil != null && now < spiritUntil;
+
             if (p == null || !p.isOnline()) {
                 bossBars.remove(id);
+                if (bar != null) {
+                    try { p.hideBossBar(bar); } catch (Throwable ignored) {}
+                }
                 continue;
             }
-            BossBar bar = bossBars.get(id);
-            String text = null;
-            float prog = 1f;
-            BossBar.Color col = BossBar.Color.GREEN;
-            if (isBloomActive(id)) {
-                float sec = (float) ((bloomEnd.get(id) - now) / 1000.0);
-                prog = Math.max(0.02f, Math.min(1f, (bloomEnd.get(id) - now) / 15_000f));
-                text = String.format(java.util.Locale.ROOT, "<pink>✿ Цветение ✿</pink> <white>Осталось %.1f с • Рост ×3</white>", sec);
-                col = BossBar.Color.PINK;
-            } else if (isForestActive(id)) {
-                float sec = (float) ((forestEnd.get(id) - now) / 1000.0);
-                prog = Math.max(0.02f, Math.min(1f, (forestEnd.get(id) - now) / 20_000f));
-                text = String.format(java.util.Locale.ROOT, "<green>❖ Ульта «Лес» ❖</green> <white>Осталось %.1f с</white>", sec);
+
+            if (!bActive && !fActive && !sActive) {
+                bossBars.remove(id);
+                if (bar != null) {
+                    p.hideBossBar(bar);
+                }
+                continue;
+            }
+
+            String text;
+            float prog;
+            BossBar.Color col;
+            if (fActive) {
+                long left = Math.max(0L, forestUntil - now);
+                float sec = (float) (left / 1000.0);
+                prog = (float) Math.max(0.02, Math.min(1.0, left / (double) FOREST_DURATION_MS));
+                text = String.format(java.util.Locale.ROOT, "<green>❖ Ульта «Лес» ❖</green> <white>%.1f с • ×2 бег • ×5 плавание</white>", sec);
                 col = BossBar.Color.GREEN;
-            } else if (spirits.containsKey(id)) {
-                SpiritSession s = spirits.get(id);
-                float sec = (float) ((s.endAt - now) / 1000.0);
-                prog = Math.max(0.02f, Math.min(1f, (s.endAt - now) / 30_000f));
+            } else if (bActive) {
+                long left = Math.max(0L, bloomUntil - now);
+                float sec = (float) (left / 1000.0);
+                prog = (float) Math.max(0.02, Math.min(1.0, left / 15_000.0));
+                text = String.format(java.util.Locale.ROOT, "<#FF7EB6>✿ Цветение ✿</#FF7EB6> <white>Осталось %.1f с</white> <#FF7EB6>• Рост ×3</#FF7EB6>", sec);
+                col = BossBar.Color.PINK;
+            } else {
+                long left = Math.max(0L, spiritUntil - now);
+                float sec = (float) (left / 1000.0);
+                prog = (float) Math.max(0.02, Math.min(1.0, left / (double) SPIRIT_DURATION_MS));
                 text = String.format(java.util.Locale.ROOT, "<green>✦ Дух Природы ✦</green> <white>Осталось %.1f с</white>", sec);
                 col = BossBar.Color.GREEN;
             }
-            if (text != null) {
-                if (bar == null) {
-                    bar = BossBar.bossBar(Util.mm(text), prog, col, BossBar.Overlay.PROGRESS);
-                    bossBars.put(id, bar);
-                    p.showBossBar(bar);
-                }
-                bar.name(Util.mm(text));
-                bar.color(col);
-                bar.progress(Math.max(0.0f, Math.min(1.0f, prog)));
-            } else if (bar != null) {
-                p.hideBossBar(bar);
-                bossBars.remove(id);
+
+            boolean created = false;
+            if (bar == null) {
+                bar = BossBar.bossBar(Util.mm(text), prog, col, BossBar.Overlay.PROGRESS);
+                bossBars.put(id, bar);
+                created = true;
+            }
+            bar.name(Util.mm(text));
+            bar.color(col);
+            bar.progress(Math.max(0.0f, Math.min(1.0f, prog)));
+            if (created || !isBarShownTo(p, bar)) {
+                p.showBossBar(bar);
             }
         }
     }
 
-    private void showBar(Player p, BossBar bar) {
-        // запись в единую карту чтобы показывать ровно один боссбар за раз
-        bossBars.put(p.getUniqueId(), bar);
-        p.showBossBar(bar);
+    private boolean isBarShownTo(Player p, BossBar bar) {
+        if (p == null || bar == null) return false;
+        try {
+            Iterable<? extends BossBar> active = p.activeBossBars();
+            if (active != null) {
+                for (BossBar b : active) {
+                    if (bar == b || bar.equals(b)) return true;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
     }
 
-    private void hideMyBarIfOnlyOne(Player p) {
-        if (!isForestActive(p.getUniqueId()) && !spirits.containsKey(p.getUniqueId())) {
-            BossBar b = bossBars.remove(p.getUniqueId());
-            if (b != null) p.hideBossBar(b);
-        }
-    }
+    /** Для интеграционного харнесса: сколько боссбаров сейчас отслеживается плагином и есть ли бар у игрока. */
+    public int trackedBossBarCount() { return bossBars.size(); }
+
+    public boolean hasTrackedBossBar(UUID id) { return bossBars.containsKey(id); }
+
+    public void refreshBossBarsNow() { updateBossBars(System.currentTimeMillis()); }
 
     public void clearPlayerActives(Player p, boolean quitting) {
         if (p == null) return;
         UUID id = p.getUniqueId();
-        endSpirit(id);
+        SpiritSession s = spirits.remove(id);
+        if (s != null && s.entity != null && s.entity.isValid()) {
+            try {
+                s.entity.getWorld().spawnParticle(Particle.CLOUD, s.entity.getLocation(), 12);
+            } catch (Throwable ignored) {}
+            s.entity.remove();
+        }
         bloomEnd.remove(id);
         bloomCenter.remove(id);
         bloomLastPulse.remove(id);
         forestEnd.remove(id);
         forestLastPulse.remove(id);
         BossBar bb = bossBars.remove(id);
-        if (bb != null && p.isOnline()) p.hideBossBar(bb);
+        if (bb != null) {
+            try { p.hideBossBar(bb); } catch (Throwable ignored) {}
+        }
+        // Подстраховка: снять и временные модификаторы скорости ульты «Лес» прямо при очистке активностей игрока
+        try { ab.removeAllModifiers(p); } catch (Throwable ignored) {}
         internalPotion.remove(id);
     }
 
-    /** Полная очистка временных сущностей/лиан при выключении сервера. */
+    /** Полная очистка временных сущностей/лиан/боссбаров при выключении сервера. */
     public void cleanupAllOnDisable() {
         for (UUID id : List.copyOf(spirits.keySet())) {
             endSpirit(id);
         }
         spirits.clear();
+        // Прячем все наши бары у всех онлайн-игроков (и любые ранее показанные объекты из карты), затем очищаем карты
+        Set<BossBar> allBars = new HashSet<>(bossBars.values());
+        bossBars.clear();
+        bloomEnd.clear();
+        bloomCenter.clear();
+        bloomLastPulse.clear();
+        forestEnd.clear();
+        forestLastPulse.clear();
+        spiritHarvestedAt.clear();
+        internalPotion.clear();
+        pendingPoisonHalve.clear();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            BossBar bb = bossBars.remove(p.getUniqueId());
-            if (bb != null) p.hideBossBar(bb);
+            for (BossBar bar : allBars) {
+                try { p.hideBossBar(bar); } catch (Throwable ignored) {}
+            }
         }
         // временные лианы «Зелёного щита», если сервер выключили в первые 3 секунды их жизни
         for (Map.Entry<String, BlockData> en : List.copyOf(tempVinesOriginal.entrySet())) {

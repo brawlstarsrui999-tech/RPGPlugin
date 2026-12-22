@@ -41,6 +41,24 @@ public class AbilityManager implements Listener {
     private final NamespacedKey modSymDamage;
     private final NamespacedKey modSymAttackSpeed;
 
+    // Ульта «Лес» (L20): отдельные временные модификаторы скорости (только transient — не сохраняются на диск!)
+    private final NamespacedKey modForestSpeed;
+    private final NamespacedKey modForestSwimSpeed;
+    private final NamespacedKey modForestSwimEff;
+
+    /**
+     * Почему в воде недостаточно просто поднять WATER_MOVEMENT_EFFICIENCY до 5.0:
+     * атрибут ограничен диапазоном [0.0, 1.0] (sanitizeValue обрезает всё выше 1.0!), а вне земли
+     * формула плавания Minecraft ещё делит эффективность на 2 (eff * 0.5).
+     * По выведенной из байткода 1.21.11 формуле скорости плавания при базе eff = 1.0 (в воде eff_eff = 0.5):
+     *   fric = 0.8 + (0.546 - 0.8) * 0.5 = 0.673
+     *   accel = 0.02 + (speed - 0.02) * 0.5 = 0.01 + 0.5 * speed
+     *   стационарная скорость = accel * fric / (1 - fric) = (0.01 + 0.5*speed) * 2.0587
+     * Обычное плавание ванили (eff = 0, fric = 0.8, accel = 0.02) даёт 0.08 блока/тик (1.6 блока/с).
+     * Для ровно x5 (0.40 блока/тик = 8.0 блока/с) нужно speed = MOVEMENT_SPEED ≈ 0.3687.
+     */
+    private static final double FOREST_WATER_MOVEMENT_SPEED = 0.3687;
+
     public AbilityManager(RPGPlugin plugin) {
         this.plugin = plugin;
         this.farm = new FarmingAbilities(plugin, this);
@@ -50,7 +68,14 @@ public class AbilityManager implements Listener {
         this.modSymSpeed = plugin.key("symbiosis_speed");
         this.modSymDamage = plugin.key("symbiosis_damage");
         this.modSymAttackSpeed = plugin.key("symbiosis_attack_speed");
+        this.modForestSpeed = plugin.key("ult_forest_speed");
+        this.modForestSwimSpeed = plugin.key("ult_forest_swim_speed");
+        this.modForestSwimEff = plugin.key("ult_forest_swim_eff");
     }
+
+    public NamespacedKey forestSpeedKey() { return modForestSpeed; }
+    public NamespacedKey forestSwimSpeedKey() { return modForestSwimSpeed; }
+    public NamespacedKey forestSwimEffKey() { return modForestSwimEff; }
 
     public FarmingAbilities farm() { return farm; }
     public NatureMagicAbilities magic() { return magic; }
@@ -132,9 +157,87 @@ public class AbilityManager implements Listener {
                 p.setHealth(Math.max(1.0, hp.getValue()));
             }
         }
+
+        updateForestSpeedModifiers(p);
+    }
+
+    /**
+     * Лёгкая быстрая задача (каждые 4 тика): мгновенно переключает бонусы суши и воды
+     * во время ульты «Лес» и сразу снимает их по окончании 20 с (или при потере класса/уровня).
+     */
+    public void updateForestSpeed() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (magic.isForestActive(p.getUniqueId())
+                    || hasModifierKey(p.getAttribute(Attribute.MOVEMENT_SPEED), modForestSpeed)
+                    || hasModifierKey(p.getAttribute(Attribute.MOVEMENT_SPEED), modForestSwimSpeed)
+                    || hasModifierKey(p.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY), modForestSwimEff)) {
+                updateForestSpeedModifiers(p);
+            }
+        }
+    }
+
+    private void updateForestSpeedModifiers(Player p) {
+        boolean forest = magic.isForestActive(p.getUniqueId()) && isBotanic(p);
+        AttributeInstance moveSpd = p.getAttribute(Attribute.MOVEMENT_SPEED);
+        AttributeInstance swimEff = p.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY);
+        boolean inWater = p.isInWater();
+
+        if (!forest) {
+            removeModifierByKey(moveSpd, modForestSpeed);
+            removeModifierByKey(moveSpd, modForestSwimSpeed);
+            removeModifierByKey(swimEff, modForestSwimEff);
+            return;
+        }
+
+        if (inWater) {
+            // Вода: снимаем сухопутный множитель, задаём эффективность плавания до максимума (1.0)
+            // и водную скорость передвижения под расчётную цель x5 (без влияния на бег по суше!).
+            removeModifierByKey(moveSpd, modForestSpeed);
+            applyModifierOperation(swimEff, modForestSwimEff, 1.0, AttributeModifier.Operation.ADD_NUMBER);
+            if (moveSpd != null) {
+                double own = 0.0;
+                for (AttributeModifier m : moveSpd.getModifiers()) {
+                    if (modForestSwimSpeed.equals(m.getKey())) own = m.getAmount();
+                }
+                // ADD_NUMBER входит в сумму аддитивно — компенсируем симбиоз/экипировку так, чтобы итог speed был точным
+                double othersValue = moveSpd.getValue() - own;
+                double add = Math.max(0.0, FOREST_WATER_MOVEMENT_SPEED - othersValue);
+                applyModifierOperation(moveSpd, modForestSwimSpeed, add, AttributeModifier.Operation.ADD_NUMBER);
+            }
+        } else {
+            // Суша (и вне воды вообще): ровно x2 к итоговой скорости бега через MULTIPLY_SCALAR_1 (amount = 1.0 -> x2).
+            // Другие модификаторы (в том числе симбиоз L16 и предметы) не затираются, а множатся поверх.
+            removeModifierByKey(moveSpd, modForestSwimSpeed);
+            removeModifierByKey(swimEff, modForestSwimEff);
+            applyModifierOperation(moveSpd, modForestSpeed, 1.0, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
+        }
+    }
+
+    public boolean playerHasModifier(Player p, Attribute attr, NamespacedKey key) {
+        if (p == null || attr == null || key == null) return false;
+        return hasModifierKey(p.getAttribute(attr), key);
+    }
+
+    private boolean hasModifierKey(AttributeInstance inst, NamespacedKey key) {
+        if (inst == null || key == null) return false;
+        for (AttributeModifier m : inst.getModifiers()) {
+            if (key.equals(m.getKey())) return true;
+        }
+        return false;
+    }
+
+    private void removeModifierByKey(AttributeInstance inst, NamespacedKey key) {
+        if (inst == null || key == null) return;
+        for (AttributeModifier m : List.copyOf(inst.getModifiers())) {
+            if (key.equals(m.getKey())) inst.removeModifier(m);
+        }
     }
 
     private void applyModifierIfNeeded(AttributeInstance inst, NamespacedKey key, double amount) {
+        applyModifierOperation(inst, key, amount, AttributeModifier.Operation.ADD_NUMBER);
+    }
+
+    private void applyModifierOperation(AttributeInstance inst, NamespacedKey key, double amount, AttributeModifier.Operation op) {
         if (inst == null) return;
         AttributeModifier found = null;
         for (AttributeModifier m : inst.getModifiers()) {
@@ -149,7 +252,7 @@ public class AbilityManager implements Listener {
         }
         if (found == null || Math.abs(found.getAmount() - amount) > 1e-7) {
             if (found != null) inst.removeModifier(found);
-            inst.addTransientModifier(new AttributeModifier(key, amount, AttributeModifier.Operation.ADD_NUMBER));
+            inst.addTransientModifier(new AttributeModifier(key, amount, op));
         }
     }
 
@@ -167,14 +270,13 @@ public class AbilityManager implements Listener {
                 Attribute.ATTACK_SPEED, Attribute.BLOCK_BREAK_SPEED};
         NamespacedKey[] keys = {modSymHealth, modSymSpeed, modSymDamage, modSymAttackSpeed, modQuickHands};
         for (int i = 0; i < attrs.length; i++) {
-            AttributeInstance inst = p.getAttribute(attrs[i]);
-            if (inst == null) continue;
-            for (AttributeModifier m : List.copyOf(inst.getModifiers())) {
-                if (m.getKey() != null && keys[i].equals(m.getKey())) {
-                    inst.removeModifier(m);
-                }
-            }
+            removeModifierByKey(p.getAttribute(attrs[i]), keys[i]);
         }
+        // Бонусы скорости ульты «Лес» (суша + вода) — всегда снимаются при выходе, сбросе класса и onDisable
+        AttributeInstance moveSpd = p.getAttribute(Attribute.MOVEMENT_SPEED);
+        removeModifierByKey(moveSpd, modForestSpeed);
+        removeModifierByKey(moveSpd, modForestSwimSpeed);
+        removeModifierByKey(p.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY), modForestSwimEff);
     }
 
     /** Единая точка запуска активных умений (используют и команды, и GUI-кнопки). */
@@ -187,7 +289,7 @@ public class AbilityManager implements Listener {
             case "forest", "les", "лес" -> { return magic.activateForest(p); }
             default -> {
                 p.sendMessage(Util.mm("<yellow>Доступные умения для призыва: <green>spirit</green>, "
-                        + "<pink>bloom</pink> (Цветение), <green>forest</green> («Лес»).</yellow>"));
+                        + "<#FF7EB6>bloom</#FF7EB6> (Цветение), <green>forest</green> («Лес»).</yellow>"));
                 return false;
             }
         }

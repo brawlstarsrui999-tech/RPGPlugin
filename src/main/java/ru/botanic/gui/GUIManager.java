@@ -61,8 +61,8 @@ public class GUIManager implements Listener {
                         "<light_purple>✦ Маг</light_purple> <gray>— в разработке, появится скоро.</gray>",
                         "<red>✦ Воин</red> <gray>— в разработке, появится скоро.</gray>",
                         "",
-                        "<gray>Архитектура плагина уже готова к новым</gray>",
-                        "<gray>классам, а сейчас работают все 20 уровней</gray>",
+                        "<gray>Новые классы появятся в будущих обновлениях,</gray>",
+                        "<gray>а сейчас полностью работают все 20 уровней</gray>",
                         "<gray>и 20 умений Ботаника.</gray>"), true);
         inv.setItem(13, info);
 
@@ -322,7 +322,7 @@ public class GUIManager implements Listener {
                         "<gray>Как названы ступени в описании:</gray>",
                         "<green>• Ботаник 0–5</green> <gray>→ фермерские пассивки</gray>",
                         "<aqua>• Biomant ур. 10</aqua> <gray>→ призывы и ауры</gray>",
-                        "<pink>• Avatar ур. 15</pink> <gray>→ магия и ульты</gray>",
+                        "<#FF7EB6>• Avatar ур. 15</#FF7EB6> <gray>→ магия и ульты</gray>",
                         "<gold>• Druid ур. 20</gold> <gray>→ всё + поддержка</gray>",
                         "",
                         "<gray>Карточки ниже показывают оба названия</gray>",
@@ -359,13 +359,13 @@ public class GUIManager implements Listener {
         branchCard(inv, h, 23, 15, lvl, "<gradient:#FF9A9E:#FECFEF><b>3. Биомант ★</b></gradient>",
                 List.of("<gray>Открывается на уровне 15!</gray>",
                         "<gray>В тексте умения ур. 15 ветка:</gray>",
-                        "<pink><b>«Биомант»</b></pink>",
+                        "<#FF7EB6><b>«Биомант»</b></#FF7EB6>",
                         "<gray>В итоговой сводке ступени 15:</gray>",
                         "<light_purple><b>«Avatar (ур. 15): магия и ульты»</b></light_purple>",
                         "",
                         "<gray>Объединяет магию растений и первую ульту:</gray>",
                         "<gray>ур. 11–14 грибы, мука, яды, лозы; ур. 15 —</gray>",
-                        "<pink>ульта «Цветение»!</pink>"));
+                        "<#FF7EB6>ульта «Цветение»!</#FF7EB6>"));
 
         // Карточка 4: Аватар Природы (ур. 20) + Druid 20 в сводке
         branchCard(inv, h, 25, 20, lvl, "<gradient:#38F9D7:#FFD700><b>4. Аватар Природы ★</b></gradient>",
@@ -520,19 +520,14 @@ public class GUIManager implements Listener {
         Inventory inv = createBase(h, "<gradient:#38F9D7:#7CFC00><b>Классовые предметы</b></gradient>", true);
 
         List<String> info = new ArrayList<>();
-        info.add("<gray>Все эти предметы помечены в PDC-теге</gray>");
-        info.add("<gray>и имеют <yellow>реальную защиту кода</yellow>:</gray>");
-        info.add("<red>• чужой класс не сможет ни кликать,</red>");
-        info.add("<red>  ни пить, ни ломать ими блоки, ни бить!</red>");
-        info.add("<red>• низкий уровень Ботаника тоже блокируется.</red>");
+        info.add("<gray>Эти вещи созданы силой Ботаника и</gray>");
+        info.add("<gray>служат только своему классу:</gray>");
+        info.add("<red>• другой класс не сможет ни кликать,</red>");
+        info.add("<red>  ни пить, ни ломать ими блоки!</red>");
+        info.add("<red>• слишком маленький уровень Ботаника</red>");
+        info.add("<red>  тоже не позволит ими пользоваться.</red>");
         info.add("");
         info.add("<white>Нажми на предмет — откроется его крафт.</white>");
-        if (p.hasPermission("rpgplugin.admin") || p.isOp()) {
-            info.add("");
-            info.add("<gold>Админ-выдача:</gold>");
-            info.add("<gray>/rpg admin give <ник> <id></gray>");
-            info.add("<gray>id: hoe2, axe2, sphere, compost, life_juice, shield, feed</gray>");
-        }
         inv.setItem(13, Util.item(Material.EMERALD, "<gradient:#7CFC00:#38F9D7><b>Гарантия привязки к классу</b></gradient>", info, true));
 
         BotanicItemType[] order = {
@@ -621,7 +616,7 @@ public class GUIManager implements Listener {
                         "<gray>Формула: базовый " + hb + " ÷ " + hd + " = " + xpm.hostileRewardXp() + " XP (урезан в 3 раза!)</gray>",
                         "",
                         "<gray>Зомби, скелеты, эндермены, пиглины,</gray>",
-                        "<gray>пчёлы (не прирученные волки) и др.</gray>"), "none");
+                        "<gray>пчёлы, неприрученные волки и др.</gray>"), "none");
         h.getActions().remove(25);
 
         inv.setItem(29, Util.item(Material.BOOK, "<yellow><b>Пороги всех 20 уровней</b></yellow>",
@@ -698,14 +693,14 @@ public class GUIManager implements Listener {
         int spiritLeft = plugin.getAbilities().magic().getSpiritRemainingSeconds(p);
         putButton(inv, h, 19, Material.AMETHYST_SHARD, "<green><b>Дух Природы</b></green> <gray>(Ур. 10)</gray>",
                 List.of(lvl >= 10 ? "<green>Умение открыто</green>" : "<red>Нужен уровень 10</red>",
-                        spiritLeft > 0 ? "<green>Дух сейчас работает ещё " + spiritLeft + " с!</green>" : "<gray>Длительность призыва: 30 с • Радиус: 5</gray>",
-                        spCd > 0 ? "<yellow>Перезарядка (осталось): " + Util.fmtDuration(spCd) + "</yellow>" : "<green>✔ Перезарядка готова (КД 10 мин)</green>",
+                        spiritLeft > 0 ? "<green>Дух сейчас работает ещё " + spiritLeft + " с!</green>" : "<gray>30 с работы • Радиус 5 • Спокойный темп</gray>",
+                        spCd > 0 ? "<yellow>Перезарядка (осталось): " + Util.fmtDuration(spCd) + "</yellow>" : "<green>✔ Перезарядка готова (КД 2 мин)</green>",
                         "",
                         "<yellow>» Нажми — призвать Духа</yellow>",
                         "<gray>Также: /rpg cast spirit</gray>"), true, "cast:spirit");
 
         long blCd = ab().cooldownRemaining(p, ru.botanic.ability.AbilityManager.CD_BLOOM);
-        putButton(inv, h, 21, Material.PINK_PETALS, "<pink><b>Цветение</b></pink> <gray>(Ульта ур. 15)</gray>",
+        putButton(inv, h, 21, Material.PINK_PETALS, "<#FF7EB6><b>Цветение</b></#FF7EB6> <gray>(Ульта ур. 15)</gray>",
                 List.of(lvl >= 15 ? "<green>Ульта открыта</green>" : "<red>Нужен уровень 15</red>",
                         "<gray>15 с рост ×3 в радиусе 10 + Регенерация II</gray>",
                         blCd > 0 ? "<yellow>Перезарядка: " + Util.fmtDuration(blCd) + "</yellow>" : "<green>✔ Готово! (КД 5 минут)</green>",
@@ -718,6 +713,7 @@ public class GUIManager implements Listener {
                 List.of(lvl >= 20 ? "<gold>✔ Аватар Природы</gold>" : "<red>Нужен уровень 20</red>",
                         "<gray>20 с лозы-щиты (Поглощение), исцеление</gray>",
                         "<gray>союзников (+2 HP / 2 с) и замедление врагов</gray>",
+                        "<aqua>Скорость: ×2 бег • ×5 плавание</aqua>",
                         foCd > 0 ? "<yellow>Перезарядка: " + Util.fmtDuration(foCd) + "</yellow>" : "<green>✔ Готово! (КД 120 с)</green>",
                         "",
                         "<yellow>» Нажми — запустить «Лес»</yellow>",
@@ -887,11 +883,12 @@ public class GUIManager implements Listener {
         p.sendMessage(Util.mm("<gray>   Ур.4 — ПКМ по грядке подсвечивает зрелое на 5 с.</gray>"));
         p.sendMessage(Util.mm("<gray>   Ур.8 — ПКМ по зрелой культуре собирает и пересаживает.</gray>"));
         p.sendMessage(Util.mm("<yellow>2. Активные клавиши:</yellow>"));
-        p.sendMessage(Util.mm("<gray>   • <green>/rpg cast spirit</green> — Дух Природы (ур. 10, КД 10 мин).</gray>"));
-        p.sendMessage(Util.mm("<gray>   • <pink>Shift+ПКМ</pink> (не с Сферой) — Цветение (ур. 15, КД 5 мин).</gray>"));
+        p.sendMessage(Util.mm("<gray>   • <green>/rpg cast spirit</green> — Дух Природы (ур. 10, 30 с, КД 2 мин).</gray>"));
+        p.sendMessage(Util.mm("<gray>   • <#FF7EB6>Shift+ПКМ</#FF7EB6> (не с Сферой) — Цветение (ур. 15, КД 5 мин).</gray>"));
         p.sendMessage(Util.mm("<gray>   • <yellow>Shift</yellow> с <aqua>Сферой Природы</aqua> в руке — рост в 10 блоках (КД 2 с).</gray>"));
-        p.sendMessage(Util.mm("<gray>   • <yellow>ПКМ</yellow> без Shift с <aqua>Сферой</aqua> — ульта «Лес» (ур. 20, 20 с).</gray>"));
-        p.sendMessage(Util.mm("<gray>   • Кнопки в /rpg («Управление») делают то же самое мышкой!</gray>"));
+        p.sendMessage(Util.mm("<gray>   • <yellow>ПКМ</yellow> без Shift с <aqua>Сферой</aqua> — ульта «Лес» (ур. 20, 20 с, КД 2 мин).</gray>"));
+        p.sendMessage(Util.mm("<gray>     Бонус «Леса»: <aqua>×2 скорость бега</aqua> и <aqua>×5 скорость плавания</aqua>!</gray>"));
+        p.sendMessage(Util.mm("<gray>   • Кнопки в /rpg («Активные умения и КД») делают то же самое мышкой!</gray>"));
         p.sendMessage(Util.mm("<yellow>3. Инструменты ×2:</yellow> <gray>мотыга ПКМ — 3×3 и ×2 урожай;</gray>"));
         p.sendMessage(Util.mm("<gray>   топор ломает дерево на ×2 дропа, ПКМ саженец — дерево мгновенно.</gray>"));
         p.sendMessage(Util.mm("<green>✦</green><dark_green>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</dark_green> <green>✦</green>"));
