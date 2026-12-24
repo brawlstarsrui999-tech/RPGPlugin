@@ -85,7 +85,7 @@ class ServerTest {
         plugin.getXp().addXp(p, 30_000, "Тест");
         var pr = plugin.getProfiles().get(p);
         assertFalse(plugin.getAbilities().hasAbility(p, 10));
-        assertEquals(1, p.getInventory().all(Material.TRIDENT).size());
+        assertEquals(0, p.getInventory().all(Material.TRIDENT).size());
         assertTrue(pr.shadow().spend(2, System.currentTimeMillis(), 60_000));
         pr.startCooldown("shadow_spear", 2000);
         pr.startCooldown("shadow_slash", 120_000);
@@ -100,30 +100,54 @@ class ServerTest {
         assertTrue(reloaded.getCooldownRemaining("victim_test") > 0);
         plugin.getXp().setXp(p, 0, "Тест");
         plugin.getXp().setXp(p, 85_000, "Тест");
-        assertEquals(1, p.getInventory().all(Material.TRIDENT).size());
+        assertEquals(0, p.getInventory().all(Material.TRIDENT).size());
         assertEquals(3, plugin.shadows().charges(reloaded, System.currentTimeMillis()));
         plugin.getGui().openMain(p);
         assertEquals(Material.TRIDENT, p.getOpenInventory().getItem(29).getType());
     }
 
-    @Test void fullInventoryDefersGrantAndCopiesAreRemoved() {
-        plugin.getClasses().chooseClass(p, RpgClass.SWORDSMAN);
-        for (int i = 0; i < 36; i++) p.getInventory().setItem(i, new ItemStack(Material.STONE));
-        plugin.getXp().setXp(p, 30_000, "Тест");
-        assertFalse(plugin.getProfiles().get(p).shadow().issued());
-        p.getInventory().clear(0);
-        plugin.getGui().openMain(p);
-        var item = p.getInventory().getItem(0);
-        assertEquals(Material.TRIDENT, item.getType());
-        p.getInventory().setItem(1, item.clone());
+    @Test void craftIsClassOnlyAndItemMayBeTransferred() {
         var guard = new ShadowTrident(plugin);
-        guard.audit(p, plugin.getProfiles().get(p));
-        assertEquals(1, p.getInventory().all(Material.TRIDENT).size());
-        var other = server.addPlayer();
-        other.getInventory().setItem(0, item.clone());
-        assertFalse(guard.equipped(other, plugin.getProfiles().get(other)));
-        guard.audit(other, plugin.getProfiles().get(other));
-        assertFalse(other.getInventory().contains(Material.TRIDENT));
+        var tool = guard.create();
+        var matrix = new ItemStack[]{
+            new ItemStack(Material.DIAMOND),new ItemStack(Material.DIAMOND),new ItemStack(Material.DIAMOND),
+            new ItemStack(Material.IRON_SWORD),new ItemStack(Material.DIAMOND_SWORD),new ItemStack(Material.NETHERITE_SWORD),
+            new ItemStack(Material.DIAMOND),new ItemStack(Material.DIAMOND),new ItemStack(Material.DIAMOND)};
+        var recipe = server.getCraftingRecipe(matrix, p.getWorld());
+        assertNotNull(recipe);
+        assertTrue(guard.bound(recipe.getResult()));
+        var inv = new org.mockbukkit.mockbukkit.inventory.WorkbenchInventoryMock(p);
+        var view = new org.mockbukkit.mockbukkit.inventory.SimpleInventoryViewMock(p,inv,p.getInventory(),
+                org.bukkit.event.inventory.InventoryType.WORKBENCH) {
+            @Override public int convertSlot(int slot) { return slot; }
+        };
+        p.openInventory(view);
+        inv.setMatrix(matrix);
+        var denied = new org.bukkit.event.inventory.CraftItemEvent(recipe, p.getOpenInventory(),
+                org.bukkit.event.inventory.InventoryType.SlotType.RESULT, 0,
+                org.bukkit.event.inventory.ClickType.NUMBER_KEY, org.bukkit.event.inventory.InventoryAction.HOTBAR_SWAP);
+        denied.callEvent();
+        assertTrue(denied.isCancelled());
+        plugin.getClasses().chooseClass(p, RpgClass.SWORDSMAN);
+        var blocked = server.addPlayer();
+        var event = new org.bukkit.event.inventory.CraftItemEvent(recipe, p.getOpenInventory(),
+                org.bukkit.event.inventory.InventoryType.SlotType.RESULT, 0,
+                org.bukkit.event.inventory.ClickType.SHIFT_LEFT, org.bukkit.event.inventory.InventoryAction.MOVE_TO_OTHER_INVENTORY);
+        // Authorized player may take the recipe normally.
+        event.callEvent();
+        assertFalse(event.isCancelled());
+        p.getInventory().setItemInMainHand(tool);
+        plugin.getXp().setXp(p,30000,"Тест");
+        assertTrue(guard.equipped(p,plugin.getProfiles().get(p)));
+        blocked.getInventory().setItemInMainHand(tool.clone());
+        assertFalse(guard.equipped(blocked,plugin.getProfiles().get(blocked)));
+        new PlayerInteractEvent(blocked,Action.RIGHT_CLICK_AIR,tool,null,BlockFace.SELF,EquipmentSlot.HAND).callEvent();
+        plugin.getClasses().chooseClass(blocked,RpgClass.SWORDSMAN);
+        plugin.getXp().setXp(blocked,30000,"Тест");
+        assertTrue(guard.equipped(blocked,plugin.getProfiles().get(blocked)));
+        var dropped = p.getWorld().dropItem(p.getLocation(),tool.clone());
+        var drop = new org.bukkit.event.player.PlayerDropItemEvent(p,dropped);
+        assertTrue(drop.callEvent());
     }
 
     @Test void soulExpiryRestoresMaximumOnly() {
@@ -154,7 +178,7 @@ class ServerTest {
         var pr = plugin.getProfiles().get(p);
         for (int i=0; i<2; i++) {
             new PlayerInteractEvent(p, Action.RIGHT_CLICK_AIR, sword, null, BlockFace.SELF, EquipmentSlot.HAND).callEvent();
-            assertTrue(pr.getCooldownRemaining("shadow_slash") > 104_000);
+            assertTrue(pr.getCooldownRemaining("shadow_slash") > 83_000);
         }
     }
 }

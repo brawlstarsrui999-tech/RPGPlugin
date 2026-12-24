@@ -1,99 +1,149 @@
 package ru.botanic.shadow;
 
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
+import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Trident;
 import org.bukkit.event.*;
-import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.inventory.*;
 import org.bukkit.event.player.*;
-import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.*;
 import org.bukkit.persistence.PersistentDataType;
 import ru.botanic.RPGPlugin;
 import ru.botanic.Util;
 import ru.botanic.profile.PlayerProfile;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 final class ShadowTrident implements Listener {
     private final RPGPlugin plugin;
     private final NamespacedKey key;
+    private final NamespacedKey recipeKey;
+    // Only an uninterrupted, permitted use of the main-hand item may fire.
+    private final Map<UUID, ItemStack> drawing = new HashMap<>();
 
     ShadowTrident(RPGPlugin plugin) {
         this.plugin = plugin;
         key = plugin.key("shadow_trident");
+        recipeKey = plugin.key("shadow_trident_recipe");
     }
 
-    private String id(ItemStack stack) {
-        if (stack == null || stack.getType() != Material.TRIDENT) return null;
-        return stack.getPersistentDataContainer().get(key, PersistentDataType.STRING);
+    boolean bound(ItemStack stack) {
+        return stack != null && stack.getType() == Material.TRIDENT
+                && stack.getPersistentDataContainer().has(key, PersistentDataType.STRING);
     }
-
-    boolean bound(ItemStack stack) { return id(stack) != null; }
 
     boolean equipped(Player p, PlayerProfile pr) {
-        ItemStack held = p.getInventory().getItemInMainHand();
         return pr.isSwordsman() && pr.getLevel() >= plugin.rules().spearLevel
-                && held.getAmount() == 1 && pr.shadow().owns(p.getUniqueId(), id(held));
+                && bound(p.getInventory().getItemInMainHand());
     }
 
-    void grant(Player p, PlayerProfile pr) {
-        if (!pr.isSwordsman() || pr.getLevel() < plugin.rules().spearLevel || pr.shadow().issued()) return;
-        int slot = p.getInventory().firstEmpty();
-        if (slot < 0 || slot >= p.getInventory().getStorageContents().length) {
-            p.sendMessage(Util.mm("<yellow>Освободи слот и открой /rpg, чтобы получить трезубец.</yellow>"));
-            return;
-        }
+    ItemStack create() {
         ItemStack tool = Util.item(Material.TRIDENT, "<light_purple><b>Проводник теней</b>",
-                List.of("<gray>Только для Мечника • " + p.getName(), "<white>Основная рука • Натяни до конца и отпусти"),
-                true);
+                List.of("<gray>Только для класса Мечник", "<gray>Навык открывается на уровне " + plugin.rules().spearLevel,
+                        "<white>Основная рука • Натяни и отпусти ПКМ"), true);
         tool.editMeta(meta -> {
             meta.setUnbreakable(true);
-            meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, pr.shadow().issue(p.getUniqueId()));
+            meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, "crafted");
             meta.getPersistentDataContainer().set(plugin.key("class_only"), PersistentDataType.STRING, "SWORDSMAN");
         });
-        p.getInventory().setItem(slot, tool);
-        p.sendMessage(Util.mm("<light_purple>◆ Получен Проводник теней. Натяни трезубец и отпусти ПКМ."));
+        return tool;
     }
 
-    void audit(Player p, PlayerProfile pr) {
-        boolean found = false;
-        var inv = p.getInventory();
-        for (int i = 0; i < inv.getSize(); i++) {
-            ItemStack stack = inv.getItem(i);
-            String token = id(stack);
-            if (token == null) continue;
-            if (found || !pr.shadow().owns(p.getUniqueId(), token)) inv.setItem(i, null);
-            else {
-                found = true;
-                if (stack.getAmount() != 1) stack.setAmount(1);
-            }
-        }
+    void registerRecipe() {
+        Bukkit.removeRecipe(recipeKey);
+        ShapedRecipe recipe = new ShapedRecipe(recipeKey, create());
+        recipe.shape("DDD", "IAN", "DDD");
+        recipe.setIngredient('D', Material.DIAMOND);
+        recipe.setIngredient('I', Material.IRON_SWORD);
+        recipe.setIngredient('A', Material.DIAMOND_SWORD);
+        recipe.setIngredient('N', Material.NETHERITE_SWORD);
+        recipe.setGroup("swordsman_class");
+        Bukkit.addRecipe(recipe);
+    }
+
+    void disable() {
+        drawing.clear();
+        Bukkit.removeRecipe(recipeKey);
+    }
+
+    private boolean recipe(Recipe recipe) {
+        return recipe instanceof org.bukkit.Keyed keyed && keyed.getKey().equals(recipeKey);
+    }
+
+    private boolean swordsman(org.bukkit.entity.HumanEntity player) {
+        return player instanceof Player p && plugin.getProfiles().get(p).isSwordsman();
+    }
+
+    @EventHandler
+    public void prepare(PrepareItemCraftEvent e) {
+        if (!recipe(e.getRecipe())) return;
+        boolean allowed = e.getViewers().stream().allMatch(this::swordsman)
+                && !e.getViewers().isEmpty();
+        if (!allowed) e.getInventory().setResult(null);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void craft(CraftItemEvent e) {
+        if (recipe(e.getRecipe()) && !swordsman(e.getWhoClicked())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void autoCraft(CrafterCraftEvent e) {
+        if (recipe(e.getRecipe()) || bound(e.getResult())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void use(PlayerInteractEvent e) {
+        if (!bound(e.getItem()) || !e.getAction().isRightClick()) return;
+        Player p = e.getPlayer();
+        if (e.getHand() == EquipmentSlot.HAND
+                && equipped(p, plugin.getProfiles().get(p)) && e.useItemInHand() != Event.Result.DENY)
+            drawing.put(p.getUniqueId(), e.getItem().clone());
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
-    public void use(PlayerInteractEvent e) {
+    public void guard(PlayerInteractEvent e) {
         if (!bound(e.getItem())) return;
-        Player p = e.getPlayer();
-        if (e.getHand() != EquipmentSlot.HAND || !equipped(p, plugin.getProfiles().get(p))) e.setCancelled(true);
-        else if (e.getAction().isRightClick()) e.setUseInteractedBlock(Event.Result.DENY);
+        if (e.getHand() != EquipmentSlot.HAND || !equipped(e.getPlayer(), plugin.getProfiles().get(e.getPlayer()))) {
+            e.setCancelled(true);
+            e.getPlayer().sendActionBar(Util.mm("<red>Нужен Мечник уровня " + plugin.rules().spearLevel));
+        }
     }
 
-    // Paper 1.21.11 вызывает это событие только после полного натяжения,
-    // до расходования предмета и до попытки добавить снаряд в мир.
+    // Primary Paper event. Cancel only the vanilla projectile, retain the item.
     @EventHandler(priority = EventPriority.HIGHEST)
     public void launch(PlayerLaunchProjectileEvent e) {
         if (!(e.getProjectile() instanceof Trident) || !bound(e.getItemStack())) return;
         boolean allowed = !e.isCancelled();
         e.setShouldConsume(false);
         e.setCancelled(true);
+        if (allowed) {
+            drawing.remove(e.getPlayer().getUniqueId());
+            plugin.shadows().shoot(e.getPlayer());
+        }
+    }
+
+    // Paper may report release without a vanilla projectile launch.
+    // Both paths share the same cooldown and cannot spend twice.
+    @EventHandler
+    public void release(PlayerStopUsingItemEvent e) {
         Player p = e.getPlayer();
-        if (allowed && id(e.getItemStack()).equals(id(p.getInventory().getItemInMainHand())))
-            plugin.shadows().shoot(p);
+        ItemStack started = drawing.remove(p.getUniqueId());
+        if (started == null || !started.isSimilar(e.getItem()) || !bound(e.getItem())
+                || e.getTicksHeldFor() < plugin.rules().integer("spear.draw-ticks")) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline() && started.isSimilar(p.getInventory().getItemInMainHand()))
+                plugin.shadows().shoot(p);
+        });
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -101,46 +151,9 @@ final class ShadowTrident implements Listener {
         if (e.getEntity() instanceof Trident t && bound(t.getItemStack())) e.setCancelled(true);
     }
 
-    @EventHandler
-    public void drop(PlayerDropItemEvent e) {
-        if (bound(e.getItemDrop().getItemStack())) e.setCancelled(true);
-    }
-
-    @EventHandler
-    public void frame(PlayerInteractEntityEvent e) {
-        if (bound(e.getPlayer().getInventory().getItem(e.getHand()))) e.setCancelled(true);
-    }
-
-    @EventHandler
-    public void creative(InventoryCreativeEvent e) {
-        if (bound(e.getCursor()) || bound(e.getCurrentItem())) e.setCancelled(true);
-    }
-
-    @EventHandler
-    public void move(InventoryClickEvent e) {
-        var inv = e.getWhoClicked().getInventory();
-        boolean swap = e.getHotbarButton() >= 0 && bound(inv.getItem(e.getHotbarButton()))
-                || e.getClick() == ClickType.SWAP_OFFHAND && bound(inv.getItemInOffHand());
-        if (!swap && !bound(e.getCursor()) && !bound(e.getCurrentItem())) return;
-        if (e.isShiftClick() || e.getClickedInventory() != inv || e.getAction() == InventoryAction.CLONE_STACK
-                || e.getAction().name().startsWith("DROP") || e.getAction().name().contains("BUNDLE"))
-            e.setCancelled(true);
-    }
-
-    @EventHandler
-    public void drag(InventoryDragEvent e) {
-        if (bound(e.getOldCursor())) e.setCancelled(true);
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void keep(PlayerDeathEvent e) {
-        if (e.getKeepInventory()) return;
-        var pr = plugin.getProfiles().get(e.getPlayer());
-        e.getDrops().removeIf(stack -> {
-            if (!bound(stack)) return false;
-            if (pr.shadow().owns(pr.getUuid(), id(stack)) && e.getItemsToKeep().stream().noneMatch(this::bound))
-                e.getItemsToKeep().add(stack);
-            return true;
-        });
-    }
+    void clear(Player p) { drawing.remove(p.getUniqueId()); }
+    @EventHandler public void quit(PlayerQuitEvent e) { clear(e.getPlayer()); }
+    @EventHandler public void held(PlayerItemHeldEvent e) { clear(e.getPlayer()); }
+    @EventHandler public void swap(PlayerSwapHandItemsEvent e) { clear(e.getPlayer()); }
+    @EventHandler public void world(PlayerChangedWorldEvent e) { clear(e.getPlayer()); }
 }

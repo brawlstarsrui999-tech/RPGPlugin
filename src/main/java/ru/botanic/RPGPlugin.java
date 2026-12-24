@@ -50,6 +50,16 @@ public class RPGPlugin extends JavaPlugin {
             saveConfig();
         }
         if (ShadowRules.upgrade(getConfig())) saveConfig();
+        if (getConfig().getInt("swordsman.balance-version") < 3) {
+            for (String key : List.of("slash.cooldown-seconds", "spear.interval-seconds",
+                    "spear.restore-seconds", "blade.charge-seconds", "dash-cooldown-seconds")) {
+                String path = "swordsman." + key;
+                if (getConfig().contains(path, true))
+                    getConfig().set(path, Math.max(.1, getConfig().getDouble(path) * .8));
+            }
+            getConfig().set("swordsman.balance-version", 3);
+            saveConfig();
+        }
         rules = new ShadowRules(getConfig().getConfigurationSection("swordsman"));
         profiles = new ProfileManager(this);
         items = new ItemManager(this);

@@ -91,6 +91,7 @@ class ArenaTest {
         p.teleport(new Location(arena,0,65,0));
         plugin.getClasses().chooseClass(p, RpgClass.SWORDSMAN);
         plugin.getXp().setXp(p, 30000, "Тест");
+        p.getInventory().setItemInMainHand(new ShadowTrident(plugin).create());
     }
 
     @AfterEach void stop() { MockBukkit.unmock(); }
@@ -178,15 +179,15 @@ class ArenaTest {
         assertEquals(Material.OBSIDIAN, hard.getType());
     }
 
-    @Test void tridentIsKeptExactlyOnceAtDeath() {
+    @Test void tridentDropsNormallyAtDeath() {
         var tool = p.getInventory().getItemInMainHand();
         var source = org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.GENERIC).build();
         var drops = new ArrayList<>(List.of(tool, tool.clone()));
         var event = new org.bukkit.event.entity.PlayerDeathEvent(p, source, drops, 0, null, true);
         event.setKeepInventory(false);
         event.callEvent();
-        assertTrue(event.getDrops().isEmpty());
-        assertEquals(1, event.getItemsToKeep().size());
+        assertEquals(2,event.getDrops().size());
+        assertTrue(event.getItemsToKeep().isEmpty());
     }
 
     @Test void worldPvpOff() {
@@ -194,6 +195,25 @@ class ArenaTest {
         arena.setPVP(false);
         slash();
         assertEquals(20, other.getHealth());
+    }
+
+    @Test void releaseWithoutVanillaLaunchFiresAndShortDrawDoesNot() {
+        var target = target(0,2,false);
+        var tool = p.getInventory().getItemInMainHand();
+        for (int ticks : new int[]{5,10}) {
+            new PlayerInteractEvent(p,Action.RIGHT_CLICK_AIR,tool,null,BlockFace.SELF,EquipmentSlot.HAND).callEvent();
+            new io.papermc.paper.event.player.PlayerStopUsingItemEvent(p,tool,ticks).callEvent();
+            server.getScheduler().performTicks(1);
+            assertEquals(ticks < 10 ? 20 : 13, target.getHealth());
+        }
+    }
+
+    @Test void spearDoesNotDamageProtectedTargetsOrPassWalls() {
+        var denied = target(0,2,true);
+        var behind = target(0,5,false);
+        plugin.shadows().shoot(p);
+        assertEquals(20,denied.getHealth());
+        assertEquals(20,behind.getHealth());
     }
 
     @Test void throwOneAtNearestEnemyAndBlockSecondLaunch() {
@@ -209,7 +229,6 @@ class ArenaTest {
             assertFalse(event.shouldConsume());
         }
         assertEquals(1, plugin.shadows().charges(pr,System.currentTimeMillis()));
-        server.getScheduler().performTicks(12);
         assertEquals(13, close.getHealth());
         assertEquals(20, far.getHealth());
     }

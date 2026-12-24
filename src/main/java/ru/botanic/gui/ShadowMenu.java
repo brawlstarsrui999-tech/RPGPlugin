@@ -37,7 +37,6 @@ final class ShadowMenu {
     }
 
     void open(Player p) {
-        plugin.shadows().claim(p);
         var h = new BotanicGuiHolder("shadow-hub", null);
         var inv = base(h, "Меню Мечника ❖ Твоя тень");
         var pr = plugin.getProfiles().get(p);
@@ -48,7 +47,9 @@ final class ShadowMenu {
         inv.setItem(13, head);
         gui.putButton(inv,h,20,Material.ENCHANTED_BOOK,"<light_purple><b>Умения Мечника",List.of("<gray>Разрез, копья и Тьморез","","<white>» Открыть"),"open:abilities");
         gui.putButton(inv,h,22,Material.AMETHYST_CLUSTER,"<light_purple><b>Ступени пути",List.of("<gray>Уровни и пробуждения","","<white>» Смотреть"),"open:levels");
-        inv.setItem(29,Util.item(Material.TRIDENT,"<aqua><b>Проводник теней","<gray>Натяни трезубец и отпусти ПКМ","<gray>Открывается на уровне " + rules.spearLevel));
+        inv.setItem(29,Util.item(Material.TRIDENT,"<aqua><b>Проводник теней","<gray>Натяни трезубец и отпусти ПКМ","<gray>Навык открывается на уровне " + rules.spearLevel,
+                "<gray>Крафт • 6 алмазов, три меча", "<gray>Алмаз Алмаз Алмаз",
+                "<gray>Железный меч • Алмазный меч • Незеритовый меч", "<gray>Алмаз Алмаз Алмаз"));
         gui.putButton(inv,h,31,Material.EXPERIENCE_BOTTLE,"<light_purple><b>Опыт и 20 уровней",List.of("<gray>Награды за бой и урожай","","<white>» Таблица"),"open:xp");
         gui.putButton(inv,h,33,Material.CLOCK,"<gold><b>Активные умения и КД",List.of("<gray>Копья, таймеры и заряд Тьмореза","","<white>» Открыть"),"open:actives");
         inv.setItem(40,Util.item(Material.WRITABLE_BOOK,"<white><b>Памятка Мечника","<gray>Ур. " + rules.integer("dash-level") + " • Крадись и нажми смену рук с мечом для рывка",
@@ -58,7 +59,6 @@ final class ShadowMenu {
     }
 
     void skills(Player p) {
-        plugin.shadows().claim(p);
         var h = new BotanicGuiHolder("shadow", null);
         var inv = base(h, "Мечник ✦ Магия теней");
         gui.putButton(inv, h, 40, Material.EXPERIENCE_BOTTLE, "<gold>Все уровни и награды",

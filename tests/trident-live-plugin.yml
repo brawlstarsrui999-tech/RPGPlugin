@@ -1,0 +1,8 @@
+name: TridentLiveHarness
+version: '1'
+main: ru.botanic.shadow.TridentLiveHarness
+api-version: '1.21'
+depend: [RPGPlugin]
+commands:
+  tridenttest:
+    permission: rpgplugin.admin

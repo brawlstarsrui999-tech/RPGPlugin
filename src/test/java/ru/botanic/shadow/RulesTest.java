@@ -23,7 +23,7 @@ class RulesTest {
         assertEquals(12, old.getInt("xp.harvest"));
         assertEquals(7000, merged.reward("ENDER_DRAGON", true));
         assertEquals(14.5, merged.rank(20).slash());
-        assertEquals(105000, merged.millis("slash.cooldown"));
+        assertEquals(84000, merged.millis("slash.cooldown"));
     }
 
     @Test void migrateOnlyOldDefaults() {

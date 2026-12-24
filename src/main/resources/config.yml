@@ -31,7 +31,7 @@ avatar-tab-badge: true
 autosave-seconds: 60
 
 swordsman:
-  balance-version: 2
+  balance-version: 3
   # Накопленный XP. Каждая колонка содержит ровно 20 значений.
   # Ноль урона закрывает навык. Проценты заменяют предыдущие.
   xp-levels: [0,750,1500,3000,6000,8000,11000,16000,20000,30000,35000,40000,43000,45000,55000,63000,65000,66000,70000,85000]
@@ -45,14 +45,14 @@ swordsman:
   awakening-level: 20
   dash-level: 4
   dash-strength: 0.95
-  dash-cooldown-seconds: 12
+  dash-cooldown-seconds: 9.6
   landing-level: 8
   landing-reduction-percent: 25
   boost-percent: 10
   slash:
     max-hardness: 1.0
     allowed-blocks: [DIRT, COARSE_DIRT, ROOTED_DIRT, GRASS_BLOCK, SAND, RED_SAND, GRAVEL, CLAY, MUD, SNOW_BLOCK, GLASS, WHITE_STAINED_GLASS]
-    cooldown-seconds: 105
+    cooldown-seconds: 84
     distance: 8
     blocks-per-pulse: 2  # каждые два тика
     width: 3.5
@@ -65,16 +65,16 @@ swordsman:
     slow-seconds: 1.5
     slow-amplifier: 0
   spear:
-    blocks-per-pulse: 2
+    draw-ticks: 10
     hit-radius: 0.3
-    interval-seconds: 1.8
-    restore-seconds: 54
+    interval-seconds: 1.44
+    restore-seconds: 43.2
     mark-level: 11
     mark-seconds: 2
     break-blocks: false
     allowed-blocks: [DIRT, SAND, GRAVEL]
   blade:
-    charge-seconds: 105
+    charge-seconds: 84
     idle-seconds: 15
     detect: 6
     delay-seconds: 3

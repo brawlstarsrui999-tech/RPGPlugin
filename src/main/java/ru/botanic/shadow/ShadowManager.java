@@ -28,8 +28,6 @@ public final class ShadowManager implements Listener {
     private final NamespacedKey speed, soul;
     private final Map<UUID, Combat> fights = new HashMap<>();
     private final Map<UUID, Slash> waves = new HashMap<>();
-    private final Map<UUID, Spear> flying = new HashMap<>();
-    private final Map<UUID, Integer> launchSlots = new HashMap<>();
     private final Set<UUID> wounded = new HashSet<>();
     private final Map<UUID, Mark> marks = new HashMap<>();
     private record Mark(UUID owner, long end) {}
@@ -51,6 +49,7 @@ public final class ShadowManager implements Listener {
         var pm = Bukkit.getPluginManager();
         pm.registerEvents(this, plugin);
         pm.registerEvents(trident, plugin);
+        trident.registerRecipe();
         pm.registerEvents(new ShadowXP(plugin, protection), plugin);
         for (Player p : Bukkit.getOnlinePlayers()) restore(p);
         Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(System.currentTimeMillis()), 2L, 2L);
@@ -61,8 +60,7 @@ public final class ShadowManager implements Listener {
         wounded.clear();
         marks.clear();
         waves.clear();
-        flying.clear();
-        launchSlots.clear();
+        trident.disable();
         fights.clear();
     }
 
@@ -72,7 +70,6 @@ public final class ShadowManager implements Listener {
         PlayerProfile pr = profile(p);
         int level = pr.getLevel();
         if (level < old) clear(p);
-        trident.grant(p, pr);
         if (level > old) {
             Rank r = rules.rank(level);
             p.sendMessage(Util.mm("<light_purple>◆ Мечник <white>• Уровень " + level + " • /rpg"));
@@ -84,17 +81,7 @@ public final class ShadowManager implements Listener {
         }
     }
 
-    public void claim(Player p) {
-        PlayerProfile pr = profile(p);
-        if (!pr.shadow().issued()) {
-            trident.grant(p, pr);
-            if (pr.shadow().issued()) plugin.getProfiles().save(pr);
-        }
-    }
-
     private void restore(Player p) {
-        trident.audit(p, profile(p));
-        claim(p);
         health(p, profile(p), System.currentTimeMillis());
     }
 
@@ -102,8 +89,7 @@ public final class ShadowManager implements Listener {
         UUID id = p.getUniqueId();
         fights.remove(id);
         waves.remove(id);
-        flying.remove(id);
-        launchSlots.remove(id);
+        trident.clear(p);
         marks.remove(id);
         wounded.remove(id);
         marks.values().removeIf(m -> m.owner().equals(id));
@@ -183,7 +169,7 @@ public final class ShadowManager implements Listener {
     public void melee(EntityDamageByEntityEvent e) {
         if (caster != null || !(e.getDamager() instanceof Player p)
                 || e.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
-        if (trident.bound(p.getInventory().getItemInMainHand())) {
+        if (trident.bound(p.getInventory().getItemInMainHand()) && !trident.equipped(p, profile(p))) {
             e.setCancelled(true);
             return;
         }
@@ -329,63 +315,34 @@ public final class ShadowManager implements Listener {
 
     void shoot(Player p) {
         PlayerProfile pr = profile(p);
-        if (!trident.equipped(p, pr) || flying.containsKey(p.getUniqueId())
-                || pr.getCooldownRemaining("shadow_spear") > 0) return;
+        if (!trident.equipped(p, pr)) return;
+        long remaining = pr.getCooldownRemaining("shadow_spear");
+        if (remaining > 0) {
+            p.sendActionBar(Util.mm("<light_purple>Копьё • " + Util.fmtDuration(remaining)));
+            return;
+        }
         long now = System.currentTimeMillis();
         Rank rank = rules.rank(pr.getLevel());
         if (!pr.shadow().spend(rank.capacity(), now, rules.millis("spear.restore"))) {
-            p.sendActionBar(Util.mm("<light_purple>Нет копий • " + Util.fmtDuration(pr.shadow().next()-now)));
+            p.sendActionBar(Util.mm("<light_purple>Нет копий • " + Util.fmtDuration(pr.shadow().next() - now)));
             return;
         }
         pr.startCooldown("shadow_spear", rules.millis("spear.interval"));
         Location eye = p.getEyeLocation();
-        var aim = trace(p, rank.range());
-        Vector target = aim == null ? eye.toVector().add(eye.getDirection().multiply(rank.range())) : aim.getHitPosition();
-        int slot = launchSlots.getOrDefault(p.getUniqueId(), 0);
-        launchSlots.put(p.getUniqueId(), slot + 1);
-        Location flat = p.getLocation();
-        flat.setPitch(0);
-        Vector facing = flat.getDirection();
-        Vector side = new Vector(-facing.getZ(), 0, facing.getX());
-        double offset = (slot % 2 == 0 ? -1 : 1) * (.65 + (slot % 4) / 2 * .25);
-        Location origin = eye.clone().subtract(facing.multiply(.4)).add(side.multiply(offset)).add(0,.25,0);
-        if (!visible(eye, origin.toVector())) origin = eye;
-        flying.put(p.getUniqueId(), new Spear(origin, target.subtract(origin.toVector()).normalize(), rank, pr.getLevel()));
-    }
-
-    private final class Spear {
-        final Location position;
-        final Vector direction;
-        final Rank rank;
-        final int level;
-        double travelled;
-
-        Spear(Location position, Vector direction, Rank rank, int level) {
-            this.position = position;
-            this.direction = direction;
-            this.rank = rank;
-            this.level = level;
+        var result = p.getWorld().rayTrace(eye, eye.getDirection(), rank.range(),
+                FluidCollisionMode.NEVER, true, rules.value("spear.hit-radius"),
+                target -> protection.enemy(p, target));
+        Vector end = result == null ? eye.toVector().add(eye.getDirection().multiply(rank.range())) : result.getHitPosition();
+        fx.flight(p.getWorld(), eye.toVector(), end, rank.awake());
+        if (result != null && result.getHitEntity() instanceof LivingEntity target) {
+            boolean damaged = deal(p, target, rank.spear());
+            if (damaged && !target.isDead() && pr.getLevel() >= rules.integer("spear.mark-level"))
+                marks.put(target.getUniqueId(), new Mark(p.getUniqueId(), now + rules.millis("spear.mark")));
+            if (!damaged) p.sendActionBar(Util.mm("<gray>Урон заблокирован защитой или неуязвимостью цели"));
         }
-
-        boolean advance(Player p, long now) {
-            if (p.getWorld() != position.getWorld()) return true;
-            double step = Math.min(Math.max(.1, rules.value("spear.blocks-per-pulse")), rank.range() - travelled);
-            if (step <= 0) return true;
-            var result = p.getWorld().rayTrace(position, direction, step, FluidCollisionMode.NEVER, true,
-                    rules.value("spear.hit-radius"), e -> protection.enemy(p, e));
-            Vector end = result == null ? position.toVector().add(direction.clone().multiply(step)) : result.getHitPosition();
-            fx.flight(p.getWorld(), position.toVector(), end, rank.awake());
-            travelled += position.toVector().distance(end);
-            position.set(end.getX(), end.getY(), end.getZ());
-            if (result == null) return travelled >= rank.range();
-            if (result.getHitEntity() instanceof LivingEntity t && deal(p, t, rank.spear()) && !t.isDead()
-                    && level >= rules.integer("spear.mark-level"))
-                marks.put(t.getUniqueId(), new Mark(p.getUniqueId(), now + rules.millis("spear.mark")));
-            if (result.getHitBlock() != null) {
-                fx.impact(result.getHitBlock(), position);
-                protection.impact(p, result.getHitBlock());
-            }
-            return true;
+        if (result != null && result.getHitBlock() != null) {
+            fx.impact(result.getHitBlock(), end.toLocation(p.getWorld()));
+            protection.impact(p, result.getHitBlock());
         }
     }
 
@@ -439,12 +396,9 @@ public final class ShadowManager implements Listener {
             if (wounded.contains(p.getUniqueId()) || pr.shadow().wounded(now)) health(p, pr, now);
             if (!pr.isSwordsman()) continue;
             UUID id = p.getUniqueId();
-            Spear spear = flying.get(id);
-            if (spear != null && spear.advance(p, now)) flying.remove(id);
             Rank rank = rules.rank(pr.getLevel());
             if (pulse % 4 == 0 && !p.isInvisible() && p.getGameMode() != GameMode.SPECTATOR) fx.aura(p, now);
             if (pulse % 10 == 0) {
-                if (pr.shadow().issued()) trident.audit(p, pr);
                 plugin.getGui().refreshShadow(p);
             }
             if (pulse % 2 == 0 && trident.equipped(p, pr))
