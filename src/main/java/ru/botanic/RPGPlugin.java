@@ -14,11 +14,13 @@ import ru.botanic.profile.ClassManager;
 import ru.botanic.profile.ProfileManager;
 import ru.botanic.recipe.RecipeManager;
 import ru.botanic.xp.XPManager;
+import ru.botanic.shadow.ShadowManager;
+import ru.botanic.shadow.ShadowRules;
 
 import java.util.List;
 import java.util.Locale;
 
-public final class RPGPlugin extends JavaPlugin {
+public class RPGPlugin extends JavaPlugin {
     private static RPGPlugin instance;
 
     private ProfileManager profiles;
@@ -29,6 +31,10 @@ public final class RPGPlugin extends JavaPlugin {
     private RecipeManager recipes;
     private AbilityManager abilities;
     private GUIManager gui;
+    private ShadowManager shadows;
+    private ShadowRules rules;
+    public ShadowManager shadows() { return shadows; }
+    public ShadowRules rules() { return rules; }
 
     public static RPGPlugin inst() { return instance; }
 
@@ -37,6 +43,7 @@ public final class RPGPlugin extends JavaPlugin {
         instance = this;
         saveDefaultConfig();
 
+        rules = new ShadowRules(getConfig().getConfigurationSection("swordsman"));
         profiles = new ProfileManager(this);
         items = new ItemManager(this);
         guard = new ClassItemGuard(this);
@@ -45,6 +52,7 @@ public final class RPGPlugin extends JavaPlugin {
         classes = new ClassManager(this);
         xpManager = new XPManager(this);
         gui = new GUIManager(this);
+        shadows = new ShadowManager(this);
 
         abilities.farm().loadCropsData();
 
@@ -58,6 +66,7 @@ public final class RPGPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(xpManager, this);
         Bukkit.getPluginManager().registerEvents(gui, this);
 
+        shadows.enable();
         recipes.registerRecipes();
 
         PluginCommand cmd = getCommand("rpg");
@@ -78,7 +87,7 @@ public final class RPGPlugin extends JavaPlugin {
 
         getLogger().info("=========================================");
         getLogger().info(" RPGPlugin v" + getPluginMeta().getVersion() + " включён (Minecraft 1.21.11)!");
-        getLogger().info(" Доступный класс: Ботаник (20 уровней). Маг и Воин — Скоро.");
+        getLogger().info(" Доступны Ботаник и Мечник (20 уровней). Маг и Воин — Скоро.");
         getLogger().info("=========================================");
     }
 
@@ -86,6 +95,7 @@ public final class RPGPlugin extends JavaPlugin {
     public void onDisable() {
         try {
             Bukkit.getScheduler().cancelTasks(this);
+            shadows.disable();
             abilities.farm().saveCropsData();
             abilities.magic().cleanupAllOnDisable();
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -97,7 +107,7 @@ public final class RPGPlugin extends JavaPlugin {
         } catch (Throwable t) {
             getLogger().warning("Ошибка при выключении плагина (безопасно): " + t.getMessage());
         }
-        getLogger().info("RPGPlugin выключен. Данные Ботаников сохранены.");
+        getLogger().info("RPGPlugin выключен. Данные игроков сохранены.");
     }
 
     public NamespacedKey key(String name) {

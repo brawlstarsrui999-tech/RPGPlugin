@@ -63,7 +63,8 @@ public class ProfileManager implements Listener {
         File f = fileOf(uuid);
         if (f.exists()) {
             YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
-            PlayerProfile p = new PlayerProfile(uuid, y.getString("name", uuid.toString()));
+            PlayerProfile p = new PlayerProfile(uuid, y.getString("name", uuid.toString()), plugin.rules());
+            p.shadow().load(y);
             p.setClassId(y.getString("class", null));
             p.setXp(y.getLong("xp", 0L));
             p.setWelcomeKitGiven(y.getBoolean("welcome-kit-given", false));
@@ -80,7 +81,7 @@ public class ProfileManager implements Listener {
             cache.put(uuid, p);
             return p;
         }
-        PlayerProfile p = new PlayerProfile(uuid, uuid.toString());
+        PlayerProfile p = new PlayerProfile(uuid, uuid.toString(), plugin.rules());
         cache.put(uuid, p);
         return p;
     }
@@ -88,6 +89,7 @@ public class ProfileManager implements Listener {
     public void save(PlayerProfile pr) {
         if (pr == null) return;
         YamlConfiguration y = new YamlConfiguration();
+        pr.shadow().save(y);
         y.set("name", pr.getName());
         y.set("class", pr.getClassId());
         y.set("xp", pr.getXp());
@@ -111,13 +113,8 @@ public class ProfileManager implements Listener {
     }
 
     public void saveAll() {
-        for (PlayerProfile pr : cache.values()) {
-            save(pr);
-        }
-        // также сохраняем онлайн-игроков, у которых профиль ещё не в кэше
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            save(get(p));
-        }
+        for (Player p : Bukkit.getOnlinePlayers()) get(p);
+        cache.values().forEach(this::save);
     }
 
     public void syncClassPdc(Player p) {
@@ -137,9 +134,11 @@ public class ProfileManager implements Listener {
      */
     public void resetProfile(Player p) {
         PlayerProfile pr = get(p);
+        plugin.shadows().clear(p);
+        pr.shadow().clearRemainder();
         pr.setClassId(null);
         pr.setXp(0L);
-        pr.clearAllCooldowns();
+        pr.getCooldowns().keySet().removeIf(k -> !k.startsWith("victim_"));
         cache.put(p.getUniqueId(), pr);
         syncClassPdc(p);
         plugin.getRecipes().syncForPlayer(p);

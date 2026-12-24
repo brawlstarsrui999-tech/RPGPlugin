@@ -10,6 +10,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ru.botanic.RPGPlugin;
 import ru.botanic.Util;
+import ru.botanic.model.RpgClass;
 import ru.botanic.items.BotanicItemType;
 
 import java.util.ArrayList;
@@ -121,16 +122,18 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
 
         switch (sub) {
             case "choose" -> {
-                boolean ok = plugin.getClasses().chooseClass(target, ru.botanic.model.RpgClass.BOTANIC);
-                sender.sendMessage(ok ? "✔ Игроку " + target.getName() + " выбран класс Ботаник."
+                RpgClass cls = args.length > 3 ? RpgClass.byId(args[3]) : RpgClass.BOTANIC;
+                if (cls == null || !cls.isEnabled()) { sender.sendMessage("Доступны botanic и swordsman."); return; }
+                boolean ok = plugin.getClasses().chooseClass(target, cls);
+                sender.sendMessage(ok ? "✔ Игроку " + target.getName() + " выбран класс " + cls.getDisplayName() + "."
                         : "✘ Игрок " + target.getName() + " уже имеет класс (" + plugin.getProfiles().get(target).getClassId() + ").");
             }
             case "xp", "addxp" -> {
                 if (args.length < 4) { sender.sendMessage("Укажи количество XP."); return; }
                 long amount = parseLong(args[3], sender);
                 if (amount == Long.MIN_VALUE) return;
-                if (!plugin.getProfiles().get(target).isBotanic()) {
-                    sender.sendMessage("✘ Игрок " + target.getName() + " ещё не Ботаник (опыт Ботаника получают только Ботаники). Сначала: /rpg admin choose " + target.getName());
+                if (plugin.getProfiles().get(target).getClassId() == null) {
+                    sender.sendMessage("✘ Игрок " + target.getName() + " ещё не выбрал класс. Сначала: /rpg admin choose " + target.getName());
                     return;
                 }
                 plugin.getXpManager().addXp(target, amount, "Опыт");
@@ -141,8 +144,8 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
                 if (args.length < 4) { sender.sendMessage("Укажи количество XP."); return; }
                 long amount = parseLong(args[3], sender);
                 if (amount == Long.MIN_VALUE) return;
-                if (!plugin.getProfiles().get(target).isBotanic()) {
-                    sender.sendMessage("✘ Игрок ещё не Ботаник. Сначала: /rpg admin choose " + target.getName());
+                if (plugin.getProfiles().get(target).getClassId() == null) {
+                    sender.sendMessage("✘ Игрок ещё не выбрал класс. Сначала: /rpg admin choose " + target.getName());
                     return;
                 }
                 plugin.getXpManager().setXp(target, Math.max(0L, amount), "Установка админом");
@@ -153,13 +156,15 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
                 if (args.length < 4) { sender.sendMessage("Укажи уровень 1..20."); return; }
                 int lvl = (int) parseLong(args[3], sender);
                 if (lvl < 1 || lvl > 20) { sender.sendMessage("Уровень должен быть от 1 до 20."); return; }
-                if (!plugin.getProfiles().get(target).isBotanic()) {
-                    sender.sendMessage("✘ Игрок ещё не Ботаник. Сначала: /rpg admin choose " + target.getName());
+                if (plugin.getProfiles().get(target).getClassId() == null) {
+                    sender.sendMessage("✘ Игрок ещё не выбрал класс. Сначала: /rpg admin choose " + target.getName());
                     return;
                 }
-                plugin.getXpManager().setXp(target, ru.botanic.model.Progression.thresholdOfLevel(lvl), "Уровень");
+                long threshold = plugin.getProfiles().get(target).isSwordsman()
+                        ? plugin.rules().rank(lvl).xp() : ru.botanic.model.Progression.thresholdOfLevel(lvl);
+                plugin.getXpManager().setXp(target, threshold, "Уровень");
                 sender.sendMessage("✔ Установлен " + lvl + " уровень игроку " + target.getName() + " (порог XP: "
-                        + ru.botanic.model.Progression.thresholdOfLevel(lvl) + ").");
+                        + threshold + ").");
             }
             case "give" -> {
                 if (args.length < 4) { sender.sendMessage("Укажи id предмета (hoe2, axe2, sphere, compost, life_juice, shield, feed)."); return; }
@@ -174,7 +179,7 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
             case "reset" -> {
                 plugin.getProfiles().resetProfile(target);
                 sender.sendMessage("✔ Класс, уровень, опыт и перезарядки игрока " + target.getName() + " сброшены. Он снова может выбрать класс.");
-                target.sendMessage(Util.mm("<yellow>Администратор сбросил твой класс и прогресс Ботаника. Используй /rpg для выбора!</yellow>"));
+                target.sendMessage(Util.mm("<yellow>Администратор сбросил твой класс и прогресс. Используй /rpg для выбора!</yellow>"));
             }
             case "info" -> {
                 var pr = plugin.getProfiles().get(target);
@@ -229,6 +234,7 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
                 return out;
             }
             if (args.length == 4) {
+                if (sub.equals("choose")) return List.of("botanic", "swordsman");
                 if (sub.equals("give")) {
                     for (BotanicItemType t : BotanicItemType.values()) {
                         if (t.getId().startsWith(firstLower(args[3]))) out.add(t.getId());

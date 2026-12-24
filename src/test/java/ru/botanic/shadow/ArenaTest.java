@@ -1,0 +1,202 @@
+package ru.botanic.shadow;
+
+import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
+import org.bukkit.*;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Entity;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+import org.junit.jupiter.api.*;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.entity.TridentMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
+import ru.botanic.RPGPlugin;
+import ru.botanic.model.RpgClass;
+
+import java.util.*;
+import java.util.function.Predicate;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ArenaTest {
+    private ServerMock server;
+    private RPGPlugin plugin;
+    private PlayerMock p;
+    private Arena arena;
+
+    // MockBukkit не реализует эти перегрузки rayTrace. Стена поперёк Z, цели в порядке добавления.
+    static class Arena extends WorldMock {
+        final List<Entity> targets = new ArrayList<>();
+        final BoundingBox wall = new BoundingBox(-10, 60, 4, 10, 80, 5);
+
+        @Override public RayTraceResult rayTraceBlocks(Location a, Vector d, double range, FluidCollisionMode mode, boolean passable) {
+            return wall.rayTrace(a.toVector(), d, range);
+        }
+
+        @Override public RayTraceResult rayTrace(Location a, Vector d, double range, FluidCollisionMode mode,
+                                                boolean passable, double size, Predicate<? super Entity> filter) {
+            var result = rayTraceBlocks(a,d,range,mode,passable);
+            double best = result == null ? range : result.getHitPosition().distance(a.toVector());
+            for (Entity t : targets) {
+                if (!filter.test(t)) continue;
+                var collision = t.getBoundingBox().rayTrace(a.toVector(),d,best);
+                if (collision != null) {
+                    result = new RayTraceResult(collision.getHitPosition(), t);
+                    best = collision.getHitPosition().distance(a.toVector());
+                }
+            }
+            return result;
+        }
+
+        @Override public Collection<Entity> getNearbyEntities(BoundingBox box) {
+            return targets.stream().filter(t -> t.getBoundingBox().overlaps(box)).toList();
+        }
+    }
+
+    private PlayerMock target(double x, double z, boolean cancel) {
+        PlayerMock t = new PlayerMock(server, "Target" + arena.targets.size()) {
+            @Override public BoundingBox getBoundingBox() {
+                return BoundingBox.of(getLocation().add(0,.9,0), .3,.9,.3);
+            }
+            // В MockBukkit damage(double, Entity) напрямую меняет HP без события.
+            @Override @SuppressWarnings("removal") public void damage(double value, Entity source) {
+                var event = new EntityDamageByEntityEvent(source, this, DamageCause.ENTITY_ATTACK, value);
+                event.setCancelled(cancel);
+                if (event.callEvent()) super.damage(event.getFinalDamage(), source);
+            }
+        };
+        server.addPlayer(t);
+        t.teleport(new Location(arena, x, 65, z));
+        arena.targets.add(t);
+        return t;
+    }
+
+    @BeforeEach void start() {
+        server = MockBukkit.mock();
+        arena = new Arena();
+        arena.setName("arena");
+        arena.setPVP(true);
+        server.addWorld(arena);
+        plugin = MockBukkit.load(RPGPlugin.class);
+        p = server.addPlayer();
+        p.teleport(new Location(arena,0,65,0));
+        plugin.getClasses().chooseClass(p, RpgClass.SWORDSMAN);
+        plugin.getXp().setXp(p, 30000, "Тест");
+    }
+
+    @AfterEach void stop() { MockBukkit.unmock(); }
+
+    private void slash() {
+        var sword = new ItemStack(Material.IRON_SWORD);
+        p.getInventory().setItemInMainHand(sword);
+        new PlayerInteractEvent(p, Action.RIGHT_CLICK_AIR, sword, null, BlockFace.SELF, EquipmentSlot.HAND).callEvent();
+        server.getScheduler().performTicks(8);
+    }
+
+    @Test void slashHitsOnceIgnoresWallAndCancelledTargets() {
+        var victim = target(0,2,false);
+        var second = target(1.2,3,false);
+        var denied = target(-1,2,true);
+        var behind = target(0,5,false);
+        slash();
+        assertEquals(11.5, victim.getHealth());
+        assertEquals(11.5, second.getHealth());
+        assertEquals(20, denied.getHealth());
+        assertEquals(0, denied.getVelocity().length());
+        assertEquals(20, behind.getHealth());
+    }
+
+    @Test void allyAndSelfAreImmune() {
+        var ally = target(0, 2, false);
+        var team = server.getScoreboardManager().getMainScoreboard().registerNewTeam("partners");
+        team.addEntry(p.getName());
+        team.addEntry(ally.getName());
+        slash();
+        assertEquals(20, ally.getHealth());
+        assertEquals(20, p.getHealth());
+    }
+
+    @Test void bladeLocksPositionAndCutsSoulOnlyOnConfirmedHit() {
+        var main = target(0, 2, false);
+        var escaped = target(.6, 3, false);
+        var denied = target(-.7, 2, true);
+        plugin.getConfig().set("swordsman.blade.charge-seconds", 1);
+        plugin.getXp().setXp(p, 55_000, "Тест");
+        p.getInventory().setItemInMainHand(new ItemStack(Material.IRON_SWORD));
+        main.damage(2, p);
+        assertEquals(17.84, main.getHealth(), 1e-6);
+        long now = System.currentTimeMillis() + 1100;
+        plugin.shadows().tick(now);
+        assertTrue(plugin.shadows().bladeStatus(p, now).startsWith("Удар"));
+        escaped.teleport(new Location(arena, 3,65,2));
+        p.teleport(new Location(arena, 1,65,0,90,0));
+        plugin.shadows().tick(now + 2999);
+        assertEquals(17.84, main.getHealth(), 1e-6);
+        plugin.shadows().tick(now + 3000);
+        assertEquals(9.84, main.getHealth(), 1e-6);
+        assertEquals(16, main.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
+        for (var t : List.of(escaped, denied)) {
+            assertEquals(20, t.getHealth());
+            assertEquals(20, t.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
+        }
+        assertFalse(plugin.shadows().bladeStatus(p, now + 3000).startsWith("Удар"));
+    }
+
+    @Test void pvpRewardRequiresPlayTimeAndRespectsPairLimit() {
+        var other = target(0,2,false);
+        other.setKiller(p);
+        var source = org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.PLAYER_ATTACK)
+                .withCausingEntity(p).build();
+        var pr = plugin.getProfiles().get(p);
+        for (int ticks : new int[]{71_999, 72_000, 90_000}) {
+            other.setStatistic(Statistic.PLAY_ONE_MINUTE, ticks);
+            new org.bukkit.event.entity.PlayerDeathEvent(other, source, new ArrayList<>(), 0, null, true).callEvent();
+            assertEquals(ticks < 72000 ? 30000 : 30750, pr.getXp());
+        }
+        assertTrue(pr.getCooldownRemaining("victim_" + other.getUniqueId()) > 0);
+    }
+
+    @Test void tridentIsKeptExactlyOnceAtDeath() {
+        var tool = p.getInventory().getItemInMainHand();
+        var source = org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.GENERIC).build();
+        var drops = new ArrayList<>(List.of(tool, tool.clone()));
+        var event = new org.bukkit.event.entity.PlayerDeathEvent(p, source, drops, 0, null, true);
+        event.setKeepInventory(false);
+        event.callEvent();
+        assertTrue(event.getDrops().isEmpty());
+        assertEquals(1, event.getItemsToKeep().size());
+    }
+
+    @Test void worldPvpOff() {
+        var other = target(0,2,false);
+        arena.setPVP(false);
+        slash();
+        assertEquals(20, other.getHealth());
+    }
+
+    @Test void throwOneAtNearestEnemyAndBlockSecondLaunch() {
+        var far = target(0,3,false);
+        var close = target(0,2,false);
+        var pr = plugin.getProfiles().get(p);
+        var item = p.getInventory().getItemInMainHand();
+        assertEquals(Material.TRIDENT, item.getType());
+        assertEquals(2, plugin.shadows().charges(pr,System.currentTimeMillis()));
+        for (int i=0; i<2; i++) {
+            var event = new PlayerLaunchProjectileEvent(p, item, new TridentMock(server, UUID.randomUUID()));
+            assertFalse(event.callEvent());
+            assertFalse(event.shouldConsume());
+        }
+        assertEquals(1, plugin.shadows().charges(pr,System.currentTimeMillis()));
+        assertEquals(14, close.getHealth());
+        assertEquals(20, far.getHealth());
+    }
+}

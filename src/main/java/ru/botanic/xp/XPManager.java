@@ -89,14 +89,14 @@ public class XPManager implements Listener {
                 && plugin.getProfiles().get(p).getLevel() >= level;
     }
 
-    /** Начисляет опыт Ботанику (с порогами уровней 1–20, празднованием уровней и подарками ступеней). */
+    /** Начисляет опыт выбранному классу (с порогами уровней 1–20, празднованием уровней и подарками ступеней). */
     public void addXp(Player p, long amount, String reason) {
-        if (p == null || amount == 0 || !isBotanic(p)) return;
+        if (p == null || amount == 0 || plugin.getProfiles().get(p).getClassId() == null) return;
         PlayerProfile pr = plugin.getProfiles().get(p);
         long safeDelta = amount < 0 ? -Math.min(pr.getXp(), -amount) : amount;
         if (safeDelta == 0 && pr.getXp() == 0) return;
         long oldXp = pr.getXp();
-        int oldLvl = Progression.levelForXp(oldXp);
+        int oldLvl = pr.getLevel();
         pr.setXp(oldXp + safeDelta);
         int newLvl = pr.getLevel();
         pr.setXp(Math.max(0L, pr.getXp()));
@@ -113,7 +113,12 @@ public class XPManager implements Listener {
             } catch (Throwable ignored) {}
         }
 
-        if (newLvl > oldLvl) {
+        if (pr.isSwordsman()) {
+            if (newLvl != oldLvl) {
+                plugin.shadows().levelChanged(p, oldLvl);
+                plugin.getProfiles().save(pr);
+            }
+        } else if (newLvl > oldLvl) {
             handleLevelUp(p, pr, oldLvl, newLvl, reason);
         }
     }
@@ -121,7 +126,12 @@ public class XPManager implements Listener {
     public void setXp(Player p, long newXp, String reason) {
         if (p == null) return;
         PlayerProfile pr = plugin.getProfiles().get(p);
+        int old = pr.getLevel();
         pr.setXp(Math.max(0L, newXp));
+        if (pr.isSwordsman()) {
+            pr.shadow().clearRemainder();
+            plugin.shadows().levelChanged(p, old);
+        }
         plugin.getProfiles().syncClassPdc(p);
         plugin.getRecipes().syncForPlayer(p);
         plugin.getAbilities().refreshModifiers(p);
@@ -233,15 +243,21 @@ public class XPManager implements Listener {
 
     /** Вызов при реальном/смоделированном сборе зрелой культуры. Возвращает true, если начислен опыт. */
     public boolean awardMatureHarvest(Player p, Block block, BlockData data) {
-        if (!hasAbility(p, 1)) return false;
+        if (p == null || !p.isOnline() || (!isBotanic(p) && !plugin.getProfiles().get(p).isSwordsman())) return false;
         if (!isMatureCrop(block, data)) return false;
         plugin.getProfiles().get(p).incHarvested(1L);
-        addXp(p, harvestXp(), "Сбор зрелого урожая");
+        cropXp(p, harvestXp(), "Сбор зрелого урожая");
         return true;
     }
 
+    private void cropXp(Player p, long amount, String reason) {
+        PlayerProfile pr = plugin.getProfiles().get(p);
+        if (pr.isSwordsman()) amount = pr.shadow().crop(amount, Math.max(1, plugin.rules().integer("xp.crop-divisor")));
+        addXp(p, amount, reason);
+    }
+
     public boolean awardPlanting(Player p, Block cropBlock) {
-        if (!hasAbility(p, 1)) return false;
+        if (p == null || !p.isOnline() || (!isBotanic(p) && !plugin.getProfiles().get(p).isSwordsman())) return false;
         return tryPlantXpInternal(p, cropBlock, true);
     }
 
@@ -254,7 +270,7 @@ public class XPManager implements Listener {
         if (prev != null && now - prev < cdSec * 1000L) return false;
         plantCooldowns.put(key, now);
         if (countStat) plugin.getProfiles().get(p).incPlanted(1L);
-        addXp(p, plantXp(), "Посадка культуры");
+        cropXp(p, plantXp(), "Посадка культуры");
         return true;
     }
 

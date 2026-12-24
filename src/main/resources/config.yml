@@ -1,8 +1,8 @@
 # ==========================================================
-#  RPGPlugin — настройки класса «Ботаник» (Paper 1.21.11)
+#  RPGPlugin — настройки классов (Paper 1.21.11)
 # ==========================================================
 #  Один игрок = один выбранный класс.
-#  Сейчас активен класс Ботаник (Фермер • PvE).
+#  Активны Ботаник и Мечник.
 #  Маг и Воин показаны в меню как «Скоро» и заблокированы.
 
 xp:
@@ -29,3 +29,65 @@ avatar-tab-badge: true
 
 # Автосохранение профилей и посевов (секунды)
 autosave-seconds: 60
+
+swordsman:
+  # Накопленный XP. Каждая колонка содержит ровно 20 значений.
+  # Ноль урона закрывает навык. Проценты заменяют предыдущие.
+  xp-levels: [0,750,1500,3000,6000,8000,11000,16000,20000,30000,35000,40000,43000,45000,55000,63000,65000,66000,70000,85000]
+  sword-percent: [0,2,2,4,4,4,4,6,6,6,6,6,8,8,8,10,10,10,10,10]
+  speed-percent: [0,0,2,2,2,2,2,2,4,4,4,4,4,6,6,6,6,6,6,6]
+  slash-hp: [0,0,0,0,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11,11.5,12,12.5,13,13.5]
+  spear-hp: [0,0,0,0,0,0,0,0,0,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11]
+  blade-hp: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,8.5,9,9.5,10,10.5]
+  capacity: [0,0,0,0,0,0,0,0,0,2,2,2,2,2,3,3,3,3,3,4]
+  range: [0,0,0,0,0,0,0,0,0,20,20,24,24,24,24,24,24,28,28,28]
+  awakening-level: 20
+  boost-percent: 10
+  slash:
+    cooldown-seconds: 120
+    distance: 7
+    blocks-per-pulse: 2  # каждые два тика
+    width: 3
+    height: 1
+    knockback: 1.05  # начальная скорость по горизонтали
+    lift: 0.32
+    step-level: 7
+    step-seconds: 2
+    slow-level: 17
+    slow-seconds: 1.5
+    slow-amplifier: 0
+  spear:
+    interval-seconds: 2
+    restore-seconds: 60
+    mark-level: 11
+    mark-seconds: 2
+    break-blocks: false
+    allowed-blocks: [DIRT, SAND, GRAVEL]
+  blade:
+    charge-seconds: 120
+    idle-seconds: 15
+    detect: 5
+    delay-seconds: 3
+    offset: 1
+    width: 2
+    length: 4
+    height: 2
+    soul-hp: 4
+    soul-seconds: 60
+    step-level: 19
+    step-seconds: 3
+  xp:
+    player: 750
+    victim-play-seconds: 3600
+    repeat-seconds: 259200
+    crop-divisor: 4
+    mob: 3
+    elite:
+      WITHER_SKELETON: 100
+      STRAY: 8
+      IRON_GOLEM: 30
+      WITHER: 350
+      ENDER_DRAGON: 7000
+      WARDEN: 400
+      RAVAGER: 75
+      PIGLIN_BRUTE: 50

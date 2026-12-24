@@ -10,6 +10,8 @@ import org.bukkit.Material;
 public enum RpgClass {
     BOTANIC("BOTANIC", "Ботаник", "Botanic", "Фермер • PvE • Хранитель Природы",
             true, Material.FLOWERING_AZALEA, "#7CFC00"),
+    SWORDSMAN("SWORDSMAN", "Мечник", "Swordsman", "Ближний бой • Магия теней",
+            true, Material.NETHERITE_SWORD, "#BF86FF"),
     MAGE("MAGE", "Маг", "Mage", "Стихии • Заклинания • Дальний бой",
             false, Material.AMETHYST_SHARD, "#B784FF"),
     WARRIOR("WARRIOR", "Воин", "Warrior", "Ближний бой • Сталь • Защита команды",

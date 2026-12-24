@@ -1,6 +1,8 @@
 package ru.botanic.profile;
 
 import ru.botanic.model.Progression;
+import ru.botanic.shadow.ShadowData;
+import ru.botanic.shadow.ShadowRules;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -13,6 +15,10 @@ public class PlayerProfile {
     private String name;
     private String classId; // null пока класс не выбран; "BOTANIC" и т.д. после выбора
     private long xp;
+    private final ShadowData shadow = new ShadowData();
+    private final ShadowRules rules;
+    public ShadowData shadow() { return shadow; }
+    public boolean isSwordsman() { return "SWORDSMAN".equals(classId); }
     private final Map<String, Long> cooldowns = new HashMap<>();
     private final Set<String> claimedGifts = new HashSet<>();
     private boolean welcomeKitGiven;
@@ -24,7 +30,10 @@ public class PlayerProfile {
     private long lastCombatAt;
     private long lastRegenAt;
 
-    public PlayerProfile(UUID uuid, String name) {
+    public PlayerProfile(UUID uuid, String name) { this(uuid, name, null); }
+
+    public PlayerProfile(UUID uuid, String name, ShadowRules rules) {
+        this.rules = rules;
         this.uuid = uuid;
         this.name = name != null ? name : uuid.toString().substring(0, 8);
         this.createdAt = System.currentTimeMillis();
@@ -43,7 +52,7 @@ public class PlayerProfile {
     public long getXp() { return xp; }
     public void setXp(long xp) { this.xp = Math.max(0L, xp); }
 
-    public int getLevel() { return Progression.levelForXp(xp); }
+    public int getLevel() { return isSwordsman() && rules != null ? rules.level(xp) : Progression.levelForXp(xp); }
 
     public Map<String, Long> getCooldowns() { return cooldowns; }
 

@@ -11,7 +11,7 @@
     <packaging>jar</packaging>
 
     <name>RPGPlugin</name>
-    <description>Класс Ботаник для Paper 1.21.11 — 20 уровней, умения природы, классовые предметы, рецепты и GUI.</description>
+    <description>Классы Ботаник и Мечник для Paper 1.21.11 — 20 уровней, умения природы, классовые предметы, рецепты и GUI.</description>
 
     <properties>
         <java.version>21</java.version>
@@ -42,6 +42,18 @@
             <version>1.21.11-R0.1-SNAPSHOT</version>
             <scope>provided</scope>
         </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>6.0.3</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockbukkit.mockbukkit</groupId>
+            <artifactId>mockbukkit-v1.21</artifactId>
+            <version>4.116.3</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -56,6 +68,11 @@
         </resources>
 
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>

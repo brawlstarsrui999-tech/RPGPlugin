@@ -49,14 +49,13 @@ public class ClassManager {
         }
 
         if (!cls.isEnabled()) {
-            String soonMsg = cls.getDisplayName() + " скоро появится! Сейчас открыт только «Ботаник».";
+            String soonMsg = cls.getDisplayName() + " скоро появится! Уже доступны Ботаник и Мечник.";
             p.sendActionBar(Util.mm("<light_purple>" + cls.getDisplayName() + "</light_purple> <gray>—</gray> <yellow>Скоро!</yellow>"));
             p.sendMessage(Util.mm("<yellow>✦</yellow> <white>" + soonMsg + "</white>"));
             p.getWorld().playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.8f);
             return false;
         }
 
-        // BOTANIC
         pr.setClassId(cls.getId());
         pr.setXp(Math.max(0L, pr.getXp()));
         plugin.getProfiles().syncClassPdc(p);
@@ -64,6 +63,12 @@ public class ClassManager {
         plugin.getAbilities().refreshModifiers(p);
         plugin.getProfiles().refreshTabTitle(p);
 
+        if (pr.isSwordsman()) {
+            plugin.shadows().levelChanged(p, 0);
+            plugin.getProfiles().save(pr);
+            p.sendMessage(Util.mm("<light_purple>◆ Мечник</light_purple> <white>Бейся мечом и открывай магию теней. Твой путь и умения — /rpg.</white>"));
+            return true;
+        }
         if (!pr.isWelcomeKitGiven()) {
             giveStarterKit(p);
             pr.setWelcomeKitGiven(true);

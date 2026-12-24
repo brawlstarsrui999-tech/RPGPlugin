@@ -37,13 +37,18 @@ public class GUIManager implements Listener {
     };
 
     private final RPGPlugin plugin;
+    private final ShadowMenu shadowMenu;
 
     public GUIManager(RPGPlugin plugin) {
         this.plugin = plugin;
+        this.shadowMenu = new ShadowMenu(plugin, this);
     }
 
+    public void refreshShadow(Player p) { shadowMenu.refresh(p); }
+
     public void openMain(Player p) {
-        if (plugin.getProfiles().get(p).isBotanic()) openHub(p);
+        if (plugin.getProfiles().get(p).isSwordsman()) shadowMenu.open(p);
+        else if (plugin.getProfiles().get(p).isBotanic()) openHub(p);
         else openChoose(p);
     }
 
@@ -58,6 +63,7 @@ public class GUIManager implements Listener {
                         "<yellow><b>ОДИН класс — навсегда!</b></yellow>",
                         "",
                         "<green>✔ Ботаник</green> <gray>— уже открыт и доступен!</gray>",
+                        "<light_purple>✔ Мечник</light_purple> <gray>— доступен!</gray>",
                         "<light_purple>✦ Маг</light_purple> <gray>— в разработке, появится скоро.</gray>",
                         "<red>✦ Воин</red> <gray>— в разработке, появится скоро.</gray>",
                         "",
@@ -79,13 +85,21 @@ public class GUIManager implements Listener {
             inv.setItem(s, Util.filler(Material.LIME_STAINED_GLASS_PANE));
         }
 
+        putButton(inv, h, 31, Material.NETHERITE_SWORD, "<gradient:#D49CFF:#9966FF><b>Мечник</b></gradient>",
+                List.of("<white>Ближний бой • Магия теней", "<gray>Разрез, летающие копья и Тьморез",
+                        "<gray>Опыт за битвы и выращивание культур",
+                        pr.getClassId() == null ? "<yellow>Нажми для выбора навсегда" : "<gray>Класс уже выбран"),
+                true, "choose:SWORDSMAN");
         ItemStack xpBtn = Util.item(Material.EXPERIENCE_BOTTLE, "<aqua><b>Опыт и таблица 20 уровней</b></aqua>",
                 List.of("<gray>Посмотреть, за что дают опыт Ботанику</gray>",
                         "<gray>и сколько XP нужно на каждый уровень.</gray>"), true);
         inv.setItem(40, xpBtn);
         h.getActions().put(40, "open:xp");
 
-        if (pr.isBotanic()) {
+        if (pr.isSwordsman()) {
+            putButton(inv, h, 49, Material.ARROW, "<light_purple>Меню Мечника", List.of(), "open:main");
+            inv.setItem(40, Util.item(Material.EXPERIENCE_BOTTLE, "<yellow>Опыт Мечника"));
+        } else if (pr.isBotanic()) {
             inv.setItem(49, Util.item(Material.OAK_SAPLING, "<green>➜ Вернуться в меню Ботаника</green>",
                     List.of("<gray>Ты уже выбрал класс Ботаник.</gray>")));
             h.getActions().put(49, "open:hub");
@@ -125,7 +139,8 @@ public class GUIManager implements Listener {
                     "<gradient:#B784FF:#E0B0FF><b>Маг</b></gradient> <light_purple>[Mage]</light_purple>",
                     List.of("<gray>" + cls.getTagline() + "</gray>",
                             "",
-                            "<light_purple>✦ Магия стихий и заклинания</light_purple>",
+                            "<light_purple>✔ Мечник</light_purple> <gray>— доступен!</gray>",
+                        "<light_purple>✦ Магия стихий и заклинания</light_purple>",
                             "<gray>✦ Дальний бой и философские свитки</gray>",
                             "",
                             "<yellow><b>✦ СКОРО!</b></yellow>",
@@ -147,6 +162,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 2: ХАБ БОТАНИКА ====================
 
     public void openHub(Player p) {
+        if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.open(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("hub", null);
         Inventory inv = createBase(h, "<green><b>Меню Ботаника</b></green> <gray>❖ Твоя Природа</gray>", false);
 
@@ -213,13 +229,14 @@ public class GUIManager implements Listener {
                         "<gray>какие клавиши для ульт и предметов.</gray>", "<yellow>Нажми — гайд в чат!</yellow>"), "help");
 
         putButton(inv, h, 49, Material.GRASS_BLOCK, "<gray>Классы (информация)</gray>",
-                List.of("<gray>Посмотреть карточки Ботаника, Мага и Воина.</gray>"), "open:choose");
+                List.of("<gray>Все классы сервера.</gray>"), "open:choose");
         p.openInventory(inv);
     }
 
     // ==================== ЭКРАН 3: 20 УМЕНИЙ ====================
 
     public void openAbilities(Player p) {
+        if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.open(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("abilities", null);
         Inventory inv = createBase(h, "<gradient:#7CFC00:#38F9D7><b>Ботаник</b></gradient> <gray>❖</gray> <yellow><b>Все умения (20)</b></yellow>", true);
 
@@ -310,6 +327,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 4: ВЕТКИ ====================
 
     public void openBranches(Player p) {
+        if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.levels(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("branches", null);
         Inventory inv = createBase(h, "<gradient:#B5FF70:#38F9D7><b>Ветки пути Ботаника</b></gradient>", false);
         int lvl = plugin.getProfiles().get(p).getLevel();
@@ -405,6 +423,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 5: РЕЦЕПТЫ ====================
 
     public void openRecipes(Player p) {
+        if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.open(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("recipes", null);
         Inventory inv = createBase(h, "<yellow><b>Рецепты Ботаника</b></yellow> <gray>❖ Только для класса</gray>", true);
 
@@ -549,6 +568,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 7: ОПЫТ И ТАБЛИЦА УРОВНЕЙ ====================
 
     public void openXp(Player p) {
+        if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.levels(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("xp", null);
         Inventory inv = createBase(h, "<gradient:#B784FF:#7CFC00><b>Опыт Ботаника</b></gradient> <gray>и источники</gray>", false);
 
@@ -637,6 +657,7 @@ public class GUIManager implements Listener {
     }
 
     public void openLevels(Player p) {
+        if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.levels(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("levels", null);
         Inventory inv = createBase(h, "<gradient:#7CFC00:#38F9D7><b>Таблица порогов уровней</b></gradient> <gray>(накопленный XP)</gray>", true);
 
@@ -684,6 +705,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 8: АКТИВНЫЕ УМЕНИЯ И КД ====================
 
     public void openActives(Player p) {
+        if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.open(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("actives", null);
         Inventory inv = createBase(h, "<gradient:#FFD700:#7CFC00><b>Активные умения</b></gradient> <gray>и перезарядки</gray>", true);
 
@@ -744,7 +766,7 @@ public class GUIManager implements Listener {
         return plugin.getAbilities();
     }
 
-    private Inventory createBase(BotanicGuiHolder holder, String titleMini, boolean innerDarkGlass) {
+    Inventory createBase(BotanicGuiHolder holder, String titleMini, boolean innerDarkGlass) {
         Inventory inv = Bukkit.createInventory(holder, 54, Util.mm(titleMini));
         holder.bindInventory(inv);
 
@@ -763,11 +785,11 @@ public class GUIManager implements Listener {
         return inv;
     }
 
-    private void putButton(Inventory inv, BotanicGuiHolder h, int slot, Material mat, String name, List<String> lore, String action) {
+    void putButton(Inventory inv, BotanicGuiHolder h, int slot, Material mat, String name, List<String> lore, String action) {
         putButton(inv, h, slot, mat, name, lore, false, action);
     }
 
-    private void putButton(Inventory inv, BotanicGuiHolder h, int slot, Material mat, String name, List<String> lore, boolean glint, String action) {
+    void putButton(Inventory inv, BotanicGuiHolder h, int slot, Material mat, String name, List<String> lore, boolean glint, String action) {
         inv.setItem(slot, Util.item(mat, name, lore, glint));
         h.getActions().put(slot, action);
     }
@@ -838,7 +860,7 @@ public class GUIManager implements Listener {
             RpgClass cls = RpgClass.byId(action.substring(7));
             boolean ok = plugin.getClasses().chooseClass(p, cls);
             if (ok) {
-                openHub(p);
+                openMain(p);
             }
             return;
         }

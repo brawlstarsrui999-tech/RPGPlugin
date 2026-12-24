@@ -2,12 +2,13 @@ name: RPGPlugin
 version: '1.0.0'
 main: ru.botanic.RPGPlugin
 api-version: '1.21'
+softdepend: [ClanPlugin, WorldGuard]
 author: Botanic Team
-description: Класс Ботаник (Фермер • PvE • Природа) для Paper 1.21.11 — 20 уровней, умения, классовые предметы и красивые GUI.
+description: Ботаник и Мечник для Paper 1.21.11 — 20 уровней, умения, классовые предметы и красивые GUI.
 
 commands:
   rpg:
-    description: Открыть меню классов и Ботаника
+    description: Открыть меню классов
     aliases: [botanic]
     usage: /rpg
     permission: rpgplugin.use
