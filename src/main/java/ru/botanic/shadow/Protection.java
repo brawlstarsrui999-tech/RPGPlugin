@@ -72,7 +72,8 @@ final class Protection {
                     && opponents(p, other);
         if (t instanceof Tameable pet && pet.isTamed()) return false;
         if (sameTeam(Bukkit.getScoreboardManager().getMainScoreboard(), p, t)) return false;
-        return t instanceof Enemy || t instanceof Mob mob && p.equals(mob.getTarget());
+        return t instanceof Enemy || plugin.getXp().isNeutralMob(t)
+                || t instanceof Mob mob && p.equals(mob.getTarget());
     }
 
     // Даже владелец региона / администратор не должен разрушать его копьями.
@@ -99,8 +100,20 @@ final class Protection {
     }
 
     void impact(Player p, Block block) {
+        if (!plugin.rules().mayBreak(block.getType().name())) return;
+        breakAllowed(p, block);
+    }
+
+    void cut(Player p, Block block) {
         Material type = block.getType();
-        if (!plugin.rules().mayBreak(type.name()) || block.getState() instanceof TileState
+        if (!plugin.getConfig().getStringList("swordsman.slash.allowed-blocks").contains(type.name())
+                || type.getHardness() < 0 || type.getHardness() > plugin.rules().value("slash.max-hardness")) return;
+        breakAllowed(p, block);
+    }
+
+    private void breakAllowed(Player p, Block block) {
+        Material type = block.getType();
+        if (block.getState() instanceof TileState
                 || type.getHardness() < 0 || p.getGameMode() != GameMode.SURVIVAL) return;
         Location loc = block.getLocation();
         Location spawn = block.getWorld().getSpawnLocation();

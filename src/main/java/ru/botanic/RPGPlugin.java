@@ -43,6 +43,12 @@ public class RPGPlugin extends JavaPlugin {
         instance = this;
         saveDefaultConfig();
 
+        var bladeDamage = getConfig().getDoubleList("swordsman.blade-hp");
+        if (bladeDamage.size() == 20 && bladeDamage.getLast() == 11.5) {
+            bladeDamage.set(19, 18.0);
+            getConfig().set("swordsman.blade-hp", bladeDamage);
+            saveConfig();
+        }
         if (ShadowRules.upgrade(getConfig())) saveConfig();
         rules = new ShadowRules(getConfig().getConfigurationSection("swordsman"));
         profiles = new ProfileManager(this);

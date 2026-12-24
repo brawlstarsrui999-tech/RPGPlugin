@@ -165,6 +165,19 @@ class ArenaTest {
         assertTrue(pr.getCooldownRemaining("victim_" + other.getUniqueId()) > 0);
     }
 
+    @Test void softBlocksBreakWithoutLootAndHardBlocksRemain() {
+        server.setSpawnRadius(0);
+        p.setGameMode(GameMode.SURVIVAL);
+        var soft = arena.getBlockAt(0, 66, 4);
+        soft.setType(Material.DIRT);
+        new Protection(plugin).cut(p, soft);
+        assertEquals(Material.AIR, soft.getType());
+        var hard = arena.getBlockAt(0, 66, 4);
+        hard.setType(Material.OBSIDIAN);
+        new Protection(plugin).cut(p, hard);
+        assertEquals(Material.OBSIDIAN, hard.getType());
+    }
+
     @Test void tridentIsKeptExactlyOnceAtDeath() {
         var tool = p.getInventory().getItemInMainHand();
         var source = org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.GENERIC).build();
@@ -196,6 +209,7 @@ class ArenaTest {
             assertFalse(event.shouldConsume());
         }
         assertEquals(1, plugin.shadows().charges(pr,System.currentTimeMillis()));
+        server.getScheduler().performTicks(12);
         assertEquals(13, close.getHealth());
         assertEquals(20, far.getHealth());
     }

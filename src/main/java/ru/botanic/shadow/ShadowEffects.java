@@ -113,6 +113,16 @@ final class ShadowEffects {
 
     void strike(World w, Zone z, boolean awake) {
         for (int i = -2; i <= 2; i++) outline(w, z, awake ? black : ink, z.height*i/5.);
+        for (int cut = -1; cut <= 1; cut++) {
+            for (int i = -16; i <= 16; i++) {
+                double t = i / 16.;
+                Vector v = z.point(t * z.length * .48, Math.sin(t * Math.PI) * z.width * .35,
+                        cut * .32 + t * .5);
+                dot(w, v, black);
+                dot(w, v.clone().add(z.up.clone().multiply(.08)), violet);
+                if (i % 4 == 0) w.spawnParticle(Particle.SWEEP_ATTACK, v.toLocation(w), 1,0,0,0,0);
+            }
+        }
         w.playSound(z.center.toLocation(w), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1, .5f);
     }
 

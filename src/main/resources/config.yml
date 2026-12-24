@@ -39,7 +39,7 @@ swordsman:
   speed-percent: [0,0,2,2,2,2,2,2,4,4,4,4,4,6,6,6,6,6,6,6]
   slash-hp: [0, 0, 0, 0, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14, 14.5]
   spear-hp: [0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12]
-  blade-hp: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 9.5, 10, 10.5, 11, 11.5]
+  blade-hp: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 9.5, 10, 10.5, 11, 18]
   capacity: [0,0,0,0,0,0,0,0,0,2,2,2,2,2,3,3,3,3,3,4]
   range: [0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 22, 26, 26, 26, 26, 26, 26, 30, 30, 30]
   awakening-level: 20
@@ -50,6 +50,8 @@ swordsman:
   landing-reduction-percent: 25
   boost-percent: 10
   slash:
+    max-hardness: 1.0
+    allowed-blocks: [DIRT, COARSE_DIRT, ROOTED_DIRT, GRASS_BLOCK, SAND, RED_SAND, GRAVEL, CLAY, MUD, SNOW_BLOCK, GLASS, WHITE_STAINED_GLASS]
     cooldown-seconds: 105
     distance: 8
     blocks-per-pulse: 2  # каждые два тика
@@ -63,6 +65,8 @@ swordsman:
     slow-seconds: 1.5
     slow-amplifier: 0
   spear:
+    blocks-per-pulse: 2
+    hit-radius: 0.3
     interval-seconds: 1.8
     restore-seconds: 54
     mark-level: 11
