@@ -65,7 +65,6 @@ public class GUIManager implements Listener {
                         "<green>✔ Ботаник</green> <gray>— уже открыт и доступен!</gray>",
                         "<light_purple>✔ Мечник</light_purple> <gray>— доступен!</gray>",
                         "<light_purple>✦ Маг</light_purple> <gray>— в разработке, появится скоро.</gray>",
-                        "<red>✦ Воин</red> <gray>— в разработке, появится скоро.</gray>",
                         "",
                         "<gray>Новые классы появятся в будущих обновлениях,</gray>",
                         "<gray>а сейчас полностью работают все 20 уровней</gray>",
@@ -75,17 +74,15 @@ public class GUIManager implements Listener {
         PlayerProfile pr = plugin.getProfiles().get(p);
         inv.setItem(20, buildClassCard(p, RpgClass.MAGE, pr));
         inv.setItem(22, buildClassCard(p, RpgClass.BOTANIC, pr));
-        inv.setItem(24, buildClassCard(p, RpgClass.WARRIOR, pr));
         h.getActions().put(20, "choose:MAGE");
         h.getActions().put(22, "choose:BOTANIC");
-        h.getActions().put(24, "choose:WARRIOR");
 
         // Декоративные зелёные рамки вокруг карточек
         for (int s : new int[]{19, 21, 23, 25, 29, 31, 33}) {
             inv.setItem(s, Util.filler(Material.LIME_STAINED_GLASS_PANE));
         }
 
-        putButton(inv, h, 31, Material.NETHERITE_SWORD, "<gradient:#D49CFF:#9966FF><b>Мечник</b></gradient>",
+        putButton(inv, h, 24, Material.NETHERITE_SWORD, "<gradient:#D49CFF:#9966FF><b>Мечник</b></gradient>",
                 List.of("<white>Ближний бой • Магия теней", "<gray>Разрез, летающие копья и Тьморез",
                         "<gray>Опыт за битвы и выращивание культур",
                         pr.getClassId() == null ? "<yellow>Нажми для выбора навсегда" : "<gray>Класс уже выбран"),
@@ -139,7 +136,6 @@ public class GUIManager implements Listener {
                     "<gradient:#B784FF:#E0B0FF><b>Маг</b></gradient> <light_purple>[Mage]</light_purple>",
                     List.of("<gray>" + cls.getTagline() + "</gray>",
                             "",
-                            "<light_purple>✔ Мечник</light_purple> <gray>— доступен!</gray>",
                         "<light_purple>✦ Магия стихий и заклинания</light_purple>",
                             "<gray>✦ Дальний бой и философские свитки</gray>",
                             "",
@@ -147,16 +143,7 @@ public class GUIManager implements Listener {
                             "<gray>Этот класс добавят позже.</gray>",
                             "<gray>Сейчас выбирать нельзя.</gray>"), false);
         }
-        return Util.item(cls.getIcon(),
-                "<gradient:#FF6B6B:#FFAA66><b>Воин</b></gradient> <red>[Warrior]</red>",
-                List.of("<gray>" + cls.getTagline() + "</gray>",
-                        "",
-                        "<red>✦ Сталь, щит и яростные удары</red>",
-                        "<gray>✦ Защита фермеров от беды</gray>",
-                        "",
-                        "<yellow><b>✦ СКОРО!</b></yellow>",
-                        "<gray>Этот класс добавят позже.</gray>",
-                        "<gray>Сейчас выбирать нельзя.</gray>"), false);
+        throw new IllegalArgumentException(cls.name());
     }
 
     // ==================== ЭКРАН 2: ХАБ БОТАНИКА ====================
@@ -236,7 +223,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 3: 20 УМЕНИЙ ====================
 
     public void openAbilities(Player p) {
-        if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.open(p); return; }
+        if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.skills(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("abilities", null);
         Inventory inv = createBase(h, "<gradient:#7CFC00:#38F9D7><b>Ботаник</b></gradient> <gray>❖</gray> <yellow><b>Все умения (20)</b></yellow>", true);
 
@@ -705,7 +692,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 8: АКТИВНЫЕ УМЕНИЯ И КД ====================
 
     public void openActives(Player p) {
-        if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.open(p); return; }
+        if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.skills(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("actives", null);
         Inventory inv = createBase(h, "<gradient:#FFD700:#7CFC00><b>Активные умения</b></gradient> <gray>и перезарядки</gray>", true);
 

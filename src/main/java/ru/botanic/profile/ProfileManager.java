@@ -151,6 +151,10 @@ public class ProfileManager implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         UUID id = p.getUniqueId();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (Bukkit.getPlayer(id) == p && p.isOnline() && get(p).getClassId() == null)
+                plugin.getGui().openChoose(p);
+        }, 300L);
         cache.remove(id); // загружаем свежие данные с диска при каждом входе
         PlayerProfile pr = get(p);
         syncClassPdc(p);

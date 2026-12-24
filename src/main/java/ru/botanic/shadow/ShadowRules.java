@@ -40,6 +40,30 @@ public final class ShadowRules {
         }
     }
 
+    /** Обновляет только настройки, совпадающие с балансом первого выпуска. */
+    public static boolean upgrade(org.bukkit.configuration.file.FileConfiguration config) {
+        String root = "swordsman.";
+        if (config.contains(root + "balance-version", true) || !config.contains("swordsman", true)) return false;
+        var defaults = config.getDefaults();
+        if (defaults == null) return false;
+        var previous = java.util.Map.of("slash.distance", 7., "slash.width", 3., "slash.cooldown-seconds", 120.,
+                "spear.restore-seconds", 60., "spear.interval-seconds", 2., "blade.detect", 5.,
+                "blade.width", 2., "blade.length", 4., "blade.charge-seconds", 120.);
+        previous.forEach((key, value) -> {
+            String path = root + key;
+            if (config.contains(path, true) && config.getDouble(path) == value)
+                config.set(path, defaults.get(path));
+        });
+        for (String key : List.of("slash-hp", "spear-hp", "blade-hp", "range")) {
+            String path = root + key;
+            int increase = key.equals("range") ? 2 : 1;
+            var old = defaults.getDoubleList(path).stream().map(v -> v > 0 ? v - increase : v).toList();
+            if (config.getDoubleList(path).equals(old)) config.set(path, defaults.get(path));
+        }
+        config.set(root + "balance-version", 2);
+        return true;
+    }
+
     private List<Double> column(String key) {
         var values = config.getDoubleList(key);
         if (values.size() != ranks.length || values.stream().anyMatch(d -> !Double.isFinite(d) || d < 0))

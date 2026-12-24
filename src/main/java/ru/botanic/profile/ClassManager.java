@@ -32,7 +32,7 @@ public class ClassManager {
 
     /**
      * Попытка выбора класса. Игрок может выбрать ровно ОДИН класс один раз.
-     * MAGE и WARRIOR заблокированы (статус «Скоро»).
+     * MAGE заблокирован (статус «Скоро»).
      */
     public boolean chooseClass(Player p, RpgClass cls) {
         if (p == null || cls == null) return false;

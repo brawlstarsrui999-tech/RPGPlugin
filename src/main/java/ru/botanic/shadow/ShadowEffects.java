@@ -24,6 +24,21 @@ final class ShadowEffects {
         for (int i = 0; i <= n; i++, v.add(step)) dot(w, v, color);
     }
 
+    void aura(Player p, long now) {
+        double angle = now / 490.0;
+        Vector base = p.getLocation().toVector();
+        for (int i = 0; i < 3; i++) {
+            double a = angle + i * Math.PI * 2 / 3;
+            dot(p.getWorld(), base.clone().add(new Vector(.52*Math.cos(a), .22+.15*Math.sin(a*2), .52*Math.sin(a))), i == 0 ? ink : black);
+        }
+    }
+
+    void dash(Player p) {
+        Location at = p.getLocation();
+        p.getWorld().spawnParticle(Particle.DUST, at.add(0,.25,0), 18,.35,.18,.35,0,ink);
+        p.getWorld().spawnParticle(Particle.REVERSE_PORTAL, at, 9,.25,.25,.25,.04);
+    }
+
     void awaken(Player p, String name, boolean awake) {
         p.sendMessage(Util.mm("<light_purple>✦ Пробуждение • <white>" + name));
         Location loc = p.getLocation();

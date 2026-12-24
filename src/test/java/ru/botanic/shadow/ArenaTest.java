@@ -108,8 +108,8 @@ class ArenaTest {
         var denied = target(-1,2,true);
         var behind = target(0,5,false);
         slash();
-        assertEquals(11.5, victim.getHealth());
-        assertEquals(11.5, second.getHealth());
+        assertEquals(10.5, victim.getHealth());
+        assertEquals(10.5, second.getHealth());
         assertEquals(20, denied.getHealth());
         assertEquals(0, denied.getVelocity().length());
         assertEquals(20, behind.getHealth());
@@ -142,7 +142,7 @@ class ArenaTest {
         plugin.shadows().tick(now + 2999);
         assertEquals(17.84, main.getHealth(), 1e-6);
         plugin.shadows().tick(now + 3000);
-        assertEquals(9.84, main.getHealth(), 1e-6);
+        assertEquals(8.84, main.getHealth(), 1e-6);
         assertEquals(16, main.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
         for (var t : List.of(escaped, denied)) {
             assertEquals(20, t.getHealth());
@@ -196,7 +196,7 @@ class ArenaTest {
             assertFalse(event.shouldConsume());
         }
         assertEquals(1, plugin.shadows().charges(pr,System.currentTimeMillis()));
-        assertEquals(14, close.getHealth());
+        assertEquals(13, close.getHealth());
         assertEquals(20, far.getHealth());
     }
 }

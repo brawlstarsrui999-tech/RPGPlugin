@@ -3,7 +3,7 @@
 # ==========================================================
 #  Один игрок = один выбранный класс.
 #  Активны Ботаник и Мечник.
-#  Маг и Воин показаны в меню как «Скоро» и заблокированы.
+#  Маг показан в меню как «Скоро».
 
 xp:
   harvest: 10            # +10 XP за сбор зрелой культуры (только maxAge!)
@@ -31,23 +31,29 @@ avatar-tab-badge: true
 autosave-seconds: 60
 
 swordsman:
+  balance-version: 2
   # Накопленный XP. Каждая колонка содержит ровно 20 значений.
   # Ноль урона закрывает навык. Проценты заменяют предыдущие.
   xp-levels: [0,750,1500,3000,6000,8000,11000,16000,20000,30000,35000,40000,43000,45000,55000,63000,65000,66000,70000,85000]
   sword-percent: [0,2,2,4,4,4,4,6,6,6,6,6,8,8,8,10,10,10,10,10]
   speed-percent: [0,0,2,2,2,2,2,2,4,4,4,4,4,6,6,6,6,6,6,6]
-  slash-hp: [0,0,0,0,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11,11.5,12,12.5,13,13.5]
-  spear-hp: [0,0,0,0,0,0,0,0,0,6,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11]
-  blade-hp: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,8,8.5,9,9.5,10,10.5]
+  slash-hp: [0, 0, 0, 0, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14, 14.5]
+  spear-hp: [0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12]
+  blade-hp: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 9.5, 10, 10.5, 11, 11.5]
   capacity: [0,0,0,0,0,0,0,0,0,2,2,2,2,2,3,3,3,3,3,4]
-  range: [0,0,0,0,0,0,0,0,0,20,20,24,24,24,24,24,24,28,28,28]
+  range: [0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 22, 26, 26, 26, 26, 26, 26, 30, 30, 30]
   awakening-level: 20
+  dash-level: 4
+  dash-strength: 0.95
+  dash-cooldown-seconds: 12
+  landing-level: 8
+  landing-reduction-percent: 25
   boost-percent: 10
   slash:
-    cooldown-seconds: 120
-    distance: 7
+    cooldown-seconds: 105
+    distance: 8
     blocks-per-pulse: 2  # каждые два тика
-    width: 3
+    width: 3.5
     height: 1
     knockback: 1.05  # начальная скорость по горизонтали
     lift: 0.32
@@ -57,20 +63,20 @@ swordsman:
     slow-seconds: 1.5
     slow-amplifier: 0
   spear:
-    interval-seconds: 2
-    restore-seconds: 60
+    interval-seconds: 1.8
+    restore-seconds: 54
     mark-level: 11
     mark-seconds: 2
     break-blocks: false
     allowed-blocks: [DIRT, SAND, GRAVEL]
   blade:
-    charge-seconds: 120
+    charge-seconds: 105
     idle-seconds: 15
-    detect: 5
+    detect: 6
     delay-seconds: 3
     offset: 1
-    width: 2
-    length: 4
+    width: 2.5
+    length: 4.5
     height: 2
     soul-hp: 4
     soul-seconds: 60

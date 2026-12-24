@@ -43,6 +43,7 @@ public class RPGPlugin extends JavaPlugin {
         instance = this;
         saveDefaultConfig();
 
+        if (ShadowRules.upgrade(getConfig())) saveConfig();
         rules = new ShadowRules(getConfig().getConfigurationSection("swordsman"));
         profiles = new ProfileManager(this);
         items = new ItemManager(this);
@@ -87,7 +88,7 @@ public class RPGPlugin extends JavaPlugin {
 
         getLogger().info("=========================================");
         getLogger().info(" RPGPlugin v" + getPluginMeta().getVersion() + " включён (Minecraft 1.21.11)!");
-        getLogger().info(" Доступны Ботаник и Мечник (20 уровней). Маг и Воин — Скоро.");
+        getLogger().info(" Доступны Ботаник и Мечник (20 уровней). Маг — Скоро.");
         getLogger().info("=========================================");
     }
 

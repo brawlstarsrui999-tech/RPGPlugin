@@ -38,11 +38,32 @@ final class ShadowMenu {
 
     void open(Player p) {
         plugin.shadows().claim(p);
+        var h = new BotanicGuiHolder("shadow-hub", null);
+        var inv = base(h, "Меню Мечника ❖ Твоя тень");
+        var pr = plugin.getProfiles().get(p);
+        var head = Util.item(Material.PLAYER_HEAD, "<gradient:#D49CFF:#9966FF><b>" + p.getName() + "</b></gradient>",
+                "<gray>Класс • <light_purple>Мечник", "<gray>Уровень • <yellow>" + pr.getLevel(),
+                "<gray>Опыт • <gold>" + Util.fmtNum(pr.getXp()) + " XP");
+        head.editMeta(org.bukkit.inventory.meta.SkullMeta.class, meta -> meta.setOwningPlayer(p));
+        inv.setItem(13, head);
+        gui.putButton(inv,h,20,Material.ENCHANTED_BOOK,"<light_purple><b>Умения Мечника",List.of("<gray>Разрез, копья и Тьморез","","<white>» Открыть"),"open:abilities");
+        gui.putButton(inv,h,22,Material.AMETHYST_CLUSTER,"<light_purple><b>Ступени пути",List.of("<gray>Уровни и пробуждения","","<white>» Смотреть"),"open:levels");
+        inv.setItem(29,Util.item(Material.TRIDENT,"<aqua><b>Проводник теней","<gray>Натяни трезубец и отпусти ПКМ","<gray>Открывается на уровне " + rules.spearLevel));
+        gui.putButton(inv,h,31,Material.EXPERIENCE_BOTTLE,"<light_purple><b>Опыт и 20 уровней",List.of("<gray>Награды за бой и урожай","","<white>» Таблица"),"open:xp");
+        gui.putButton(inv,h,33,Material.CLOCK,"<gold><b>Активные умения и КД",List.of("<gray>Копья, таймеры и заряд Тьмореза","","<white>» Открыть"),"open:actives");
+        inv.setItem(40,Util.item(Material.WRITABLE_BOOK,"<white><b>Памятка Мечника","<gray>Ур. " + rules.integer("dash-level") + " • Крадись и нажми смену рук с мечом для рывка",
+                "<gray>Ур. " + rules.integer("landing-level") + " • С мечом урон от падения ниже на " + n(rules.value("landing-reduction-percent")) + "%"));
+        gui.putButton(inv,h,49,Material.GRASS_BLOCK,"<gray>Классы",List.of("<gray>Все классы сервера"),"open:choose");
+        p.openInventory(inv);
+    }
+
+    void skills(Player p) {
+        plugin.shadows().claim(p);
         var h = new BotanicGuiHolder("shadow", null);
         var inv = base(h, "Мечник ✦ Магия теней");
         gui.putButton(inv, h, 40, Material.EXPERIENCE_BOTTLE, "<gold>Все уровни и награды",
                 List.of("<gray>Таблица урона и источники опыта"), "open:levels");
-        gui.putButton(inv, h, 49, Material.ARROW, "<light_purple>Все классы", List.of(), "open:choose");
+        gui.putButton(inv, h, 49, Material.ARROW, "<light_purple>« Назад", List.of(), "open:main");
         draw(p, inv);
         p.openInventory(inv);
     }
@@ -112,6 +133,8 @@ final class ShadowMenu {
             var lines = new ArrayList<String>();
             lines.add("<gold>" + Util.fmtNum(r.xp()) + " XP всего");
             lines.add("<gray>Урон меча +" + n(r.sword()) + "% • Скорость +" + n(r.speed()) + "%");
+            if (i == rules.integer("dash-level")) lines.add("<light_purple>Теневой рывок • приседание + смена рук");
+            if (i == rules.integer("landing-level")) lines.add("<light_purple>Мягкая поступь • защита от падения с мечом");
             if (i == 1) lines.add("<white>Путь Мечника");
             if (r.slash() > 0) lines.add("<white>" + r.slashName() + " • " + n(r.slash()) + " HP");
             if (r.spear() > 0) lines.add("<white>" + r.spearName() + " • " + n(r.spear()) + " HP × " + r.capacity() + " • " + n(r.range()) + " бл.");

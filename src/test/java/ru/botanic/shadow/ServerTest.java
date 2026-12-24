@@ -29,17 +29,47 @@ class ServerTest {
     }
     @AfterEach void stop() { MockBukkit.unmock(); }
 
+    @Test void joinOpensChoiceAfterFifteenSeconds() {
+        var chosen = server.addPlayer();
+        plugin.getClasses().chooseClass(chosen, RpgClass.BOTANIC);
+        server.getScheduler().performTicks(299);
+        assertNull(p.getOpenInventory().getTopInventory());
+        server.getScheduler().performTicks(1);
+        assertEquals("choose", ((BotanicGuiHolder)p.getOpenInventory().getTopInventory().getHolder()).getScreen());
+        assertNull(chosen.getOpenInventory().getTopInventory());
+    }
+
     @Test void menusAndClassLock() {
         plugin.getGui().openMain(p);
-        assertEquals(Material.NETHERITE_SWORD, p.getOpenInventory().getItem(31).getType());
+        assertEquals(Material.NETHERITE_SWORD, p.getOpenInventory().getItem(24).getType());
         assertTrue(plugin.getClasses().chooseClass(p, RpgClass.SWORDSMAN));
         assertFalse(plugin.getClasses().chooseClass(p, RpgClass.BOTANIC));
         plugin.getGui().openMain(p);
+        assertEquals("shadow-hub", ((BotanicGuiHolder)p.getOpenInventory().getTopInventory().getHolder()).getScreen());
+        plugin.getGui().openAbilities(p);
         var inv = p.getOpenInventory().getTopInventory();
         assertEquals("shadow", ((BotanicGuiHolder)inv.getHolder()).getScreen());
         for (int slot : new int[]{29,31,33}) assertEquals(Material.GRAY_DYE, inv.getItem(slot).getType());
         plugin.getGui().openXp(p);
         assertEquals("shadow-levels", ((BotanicGuiHolder)p.getOpenInventory().getTopInventory().getHolder()).getScreen());
+    }
+
+    @Test void dashAndLanding() {
+        plugin.getClasses().chooseClass(p, RpgClass.SWORDSMAN);
+        plugin.getXp().setXp(p, 16000, "Тест");
+        p.setOnGround(true);
+        p.setSneaking(true);
+        var sword = new ItemStack(Material.IRON_SWORD);
+        p.getInventory().setItemInMainHand(sword);
+        var swap = new org.bukkit.event.player.PlayerSwapHandItemsEvent(p, null, sword);
+        swap.callEvent();
+        assertTrue(swap.isCancelled());
+        assertTrue(plugin.getProfiles().get(p).getCooldownRemaining("shadow_dash") > 0);
+        assertTrue(p.getVelocity().length() > .9);
+        var fall = new org.bukkit.event.entity.EntityDamageEvent(p,
+                org.bukkit.event.entity.EntityDamageEvent.DamageCause.FALL, 8);
+        fall.callEvent();
+        assertEquals(6, fall.getDamage());
     }
 
     @Test void botanicStillHasItsOwnGifts() {
@@ -73,7 +103,7 @@ class ServerTest {
         assertEquals(1, p.getInventory().all(Material.TRIDENT).size());
         assertEquals(3, plugin.shadows().charges(reloaded, System.currentTimeMillis()));
         plugin.getGui().openMain(p);
-        assertEquals(Material.TRIDENT, p.getOpenInventory().getItem(31).getType());
+        assertEquals(Material.TRIDENT, p.getOpenInventory().getItem(29).getType());
     }
 
     @Test void fullInventoryDefersGrantAndCopiesAreRemoved() {
@@ -124,7 +154,7 @@ class ServerTest {
         var pr = plugin.getProfiles().get(p);
         for (int i=0; i<2; i++) {
             new PlayerInteractEvent(p, Action.RIGHT_CLICK_AIR, sword, null, BlockFace.SELF, EquipmentSlot.HAND).callEvent();
-            assertTrue(pr.getCooldownRemaining("shadow_slash") > 119_000);
+            assertTrue(pr.getCooldownRemaining("shadow_slash") > 104_000);
         }
     }
 }

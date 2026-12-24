@@ -3,7 +3,7 @@ package ru.botanic.model;
 import org.bukkit.Material;
 
 /**
- * Расширяемый реестр классов. Чтобы позже добавить Мага и Воина, достаточно:
+ * Расширяемый реестр классов. Чтобы позже добавить Мага, достаточно:
  * 1) выставить enabled = true в нужной константе;
  * 2) добавить их список умений/рецептов и ветку обработчиков (как у BOTANIC).
  */
@@ -13,9 +13,7 @@ public enum RpgClass {
     SWORDSMAN("SWORDSMAN", "Мечник", "Swordsman", "Ближний бой • Магия теней",
             true, Material.NETHERITE_SWORD, "#BF86FF"),
     MAGE("MAGE", "Маг", "Mage", "Стихии • Заклинания • Дальний бой",
-            false, Material.AMETHYST_SHARD, "#B784FF"),
-    WARRIOR("WARRIOR", "Воин", "Warrior", "Ближний бой • Сталь • Защита команды",
-            false, Material.IRON_SWORD, "#FF6B6B");
+            false, Material.AMETHYST_SHARD, "#B784FF");
 
     private final String id;
     private final String displayName;
@@ -46,6 +44,7 @@ public enum RpgClass {
 
     public static RpgClass byId(String raw) {
         if (raw == null) return null;
+        if (raw.equalsIgnoreCase("warrior") || raw.equalsIgnoreCase("воин")) return SWORDSMAN;
         for (RpgClass c : values()) {
             if (c.id.equalsIgnoreCase(raw) || c.name().equalsIgnoreCase(raw)
                     || c.englishName.equalsIgnoreCase(raw) || c.displayName.equalsIgnoreCase(raw)) {

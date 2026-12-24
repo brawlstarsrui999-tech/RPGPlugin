@@ -22,8 +22,21 @@ class RulesTest {
         var merged = new ShadowRules(old.getConfigurationSection("swordsman"));
         assertEquals(12, old.getInt("xp.harvest"));
         assertEquals(7000, merged.reward("ENDER_DRAGON", true));
-        assertEquals(13.5, merged.rank(20).slash());
-        assertEquals(120000, merged.millis("slash.cooldown"));
+        assertEquals(14.5, merged.rank(20).slash());
+        assertEquals(105000, merged.millis("slash.cooldown"));
+    }
+
+    @Test void migrateOnlyOldDefaults() {
+        var config = new YamlConfiguration();
+        config.setDefaults(YamlConfiguration.loadConfiguration(new File("src/main/resources/config.yml")));
+        config.set("swordsman.slash.distance", 7);
+        config.set("swordsman.slash.width", 9);
+        config.set("swordsman.range", java.util.List.of(0,0,0,0,0,0,0,0,0,20,20,24,24,24,24,24,24,28,28,28));
+        assertTrue(ShadowRules.upgrade(config));
+        assertEquals(8, config.getInt("swordsman.slash.distance"));
+        assertEquals(9, config.getInt("swordsman.slash.width"));
+        assertEquals(30, config.getIntegerList("swordsman.range").getLast());
+        assertFalse(ShadowRules.upgrade(config));
     }
 
     @Test void allThresholdsAndDamageBeforeArmor() {
@@ -32,11 +45,11 @@ class RulesTest {
             assertEquals(Progression.thresholdOfLevel(i), r.xp());
             assertEquals(i, rules.level(r.xp()));
             if (i > 1) assertEquals(i-1, rules.level(r.xp()-1));
-            assertEquals(i < 5 ? 0 : 6 + (i-5)*.5, r.slash());
-            assertEquals(i < 10 ? 0 : 6 + (i-10)*.5, r.spear());
-            assertEquals(i < 15 ? 0 : 8 + (i-15)*.5, r.blade());
+            assertEquals(i < 5 ? 0 : 7 + (i-5)*.5, r.slash());
+            assertEquals(i < 10 ? 0 : 7 + (i-10)*.5, r.spear());
+            assertEquals(i < 15 ? 0 : 9 + (i-15)*.5, r.blade());
             assertEquals(i < 10 ? 0 : i < 15 ? 2 : i < 20 ? 3 : 4, r.capacity());
-            assertEquals(i < 10 ? 0 : i < 12 ? 20 : i < 18 ? 24 : 28, r.range());
+            assertEquals(i < 10 ? 0 : i < 12 ? 22 : i < 18 ? 26 : 30, r.range());
             assertEquals(i < 2 ? 0 : i < 4 ? 2 : i < 8 ? 4 : i < 13 ? 6 : i < 16 ? 8 : 10, r.sword());
             assertEquals(i < 3 ? 0 : i < 9 ? 2 : i < 14 ? 4 : 6, r.speed());
         }

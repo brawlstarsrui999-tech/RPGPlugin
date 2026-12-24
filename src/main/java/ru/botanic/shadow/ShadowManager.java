@@ -140,6 +140,35 @@ public final class ShadowManager implements Listener {
         if (amount > 0 && p.getHealth() > hp.getValue()) p.setHealth(hp.getValue());
     }
 
+    @EventHandler(ignoreCancelled = true)
+    public void dash(PlayerSwapHandItemsEvent event) {
+        Player p = event.getPlayer();
+        PlayerProfile pr = profile(p);
+        if (!p.isSneaking() || !sword(p) || !pr.isSwordsman() || pr.getLevel() < rules.integer("dash-level")) return;
+        event.setCancelled(true);
+        long left = pr.getCooldownRemaining("shadow_dash");
+        if (left > 0) {
+            p.sendActionBar(Util.mm("<light_purple>Теневой рывок • " + Util.fmtDuration(left)));
+            return;
+        }
+        if (!p.isOnGround() || p.isInsideVehicle() || p.isFlying()) return;
+        Location loc = p.getLocation();
+        loc.setPitch(0);
+        p.setVelocity(loc.getDirection().multiply(rules.value("dash-strength")).setY(.2));
+        pr.startCooldown("shadow_dash", rules.millis("dash-cooldown"));
+        fx.dash(p);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void landing(EntityDamageEvent event) {
+        if (event.getCause() != EntityDamageEvent.DamageCause.FALL || !(event.getEntity() instanceof Player p)) return;
+        PlayerProfile pr = profile(p);
+        if (pr.isSwordsman() && pr.getLevel() >= rules.integer("landing-level") && sword(p)) {
+            event.setDamage(event.getDamage() * (1 - Math.min(100, rules.value("landing-reduction-percent")) / 100));
+            fx.dash(p);
+        }
+    }
+
     private boolean sword(Player p) {
         return Tag.ITEMS_SWORDS.isTagged(p.getInventory().getItemInMainHand().getType());
     }
@@ -350,6 +379,7 @@ public final class ShadowManager implements Listener {
             if (!pr.isSwordsman()) continue;
             UUID id = p.getUniqueId();
             Rank rank = rules.rank(pr.getLevel());
+            if (pulse % 4 == 0 && !p.isInvisible() && p.getGameMode() != GameMode.SPECTATOR) fx.aura(p, now);
             if (pulse % 10 == 0) {
                 if (pr.shadow().issued()) trident.audit(p, pr);
                 plugin.getGui().refreshShadow(p);
