@@ -74,6 +74,7 @@ class ServerTest {
 
     @Test void botanicStillHasItsOwnGifts() {
         assertTrue(plugin.getClasses().chooseClass(p, RpgClass.BOTANIC));
+        plugin.getConfig().set("xp.daily-limit", 30_000);
         plugin.getXp().addXp(p, 30_000, "Тест");
         assertTrue(plugin.getProfiles().get(p).getClaimedGifts().contains("level_10"));
         assertFalse(p.getInventory().contains(Material.TRIDENT));
@@ -82,7 +83,7 @@ class ServerTest {
 
     @Test void tridentAndCooldownsSurviveRelogAndLevelChanges() {
         plugin.getClasses().chooseClass(p, RpgClass.SWORDSMAN);
-        plugin.getXp().addXp(p, 30_000, "Тест");
+        plugin.getXp().setXp(p, 30_000, "Тест");
         var pr = plugin.getProfiles().get(p);
         assertFalse(plugin.getAbilities().hasAbility(p, 10));
         assertEquals(0, p.getInventory().all(Material.TRIDENT).size());

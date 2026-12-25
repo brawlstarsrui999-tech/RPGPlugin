@@ -43,7 +43,7 @@ final class ShadowMenu {
         var pr = plugin.getProfiles().get(p);
         var head = Util.item(Material.PLAYER_HEAD, "<gradient:#D49CFF:#9966FF><b>" + p.getName() + "</b></gradient>",
                 "<gray>Класс • <light_purple>Мечник", "<gray>Уровень • <yellow>" + pr.getLevel(),
-                "<gray>Опыт • <gold>" + Util.fmtNum(pr.getXp()) + " XP");
+                "<gray>Опыт • <gold>" + Util.fmtNum(pr.getXp()) + " XP", plugin.getXp().dailyProgress(pr));
         head.editMeta(org.bukkit.inventory.meta.SkullMeta.class, meta -> meta.setOwningPlayer(p));
         inv.setItem(13, head);
         gui.putButton(inv,h,20,Material.ENCHANTED_BOOK,"<light_purple><b>Умения Мечника",List.of("<gray>Разрез, копья и Тьморез","","<white>» Открыть"),"open:abilities");

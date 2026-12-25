@@ -39,7 +39,7 @@ final class MageMenu {
         var inv=base(h,"Маг ❖ Академия стихий");
         var head=Util.item(Material.PLAYER_HEAD,TITLE+p.getName()+"</b></gradient>",
                 "<gray>Класс • <aqua>Маг","<gray>Уровень • <gold>"+profile.getLevel(),
-                "<gray>Опыт • <gold>"+Util.fmtNum(profile.getXp())+" XP");
+                "<gray>Опыт • <gold>"+Util.fmtNum(profile.getXp())+" XP", plugin.getXp().dailyProgress(profile));
         head.editMeta(SkullMeta.class,m->m.setOwningPlayer(p));
         inv.setItem(13,head);
         gui.putButton(inv,h,20,Material.ENCHANTED_BOOK,"<aqua><b>Заклинания Мага",

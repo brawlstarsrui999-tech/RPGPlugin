@@ -36,6 +36,7 @@ import ru.botanic.model.Progression;
 import ru.botanic.profile.PlayerProfile;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -69,6 +70,16 @@ public class XPManager implements Listener {
 
     public static int levelForXp(long xp) { return Progression.levelForXp(xp); }
 
+    private long dailyLimit() {
+        return Math.max(0L, plugin.getConfig().getLong("xp.daily-limit", 4500L));
+    }
+
+    public String dailyProgress(PlayerProfile profile) {
+        long today = LocalDate.now().toEpochDay();
+        return "<gray>Сегодня • <gold>" + Util.fmtNum(profile.earnedOn(today)) + " / "
+                + Util.fmtNum(dailyLimit()) + " XP</gold> <gray>• Сброс в 00:00</gray>";
+    }
+
     public long harvestXp() { return plugin.getConfig().getLong("xp.harvest", 10); }
     public long plantXp() { return plugin.getConfig().getLong("xp.plant", 4); }
     public long passiveXp() { return plugin.getConfig().getLong("xp.passive", 5); }
@@ -92,13 +103,20 @@ public class XPManager implements Listener {
     public void addXp(Player p, long amount, String reason) {
         if (p == null || amount == 0 || plugin.getProfiles().get(p).getClassId() == null) return;
         PlayerProfile pr = plugin.getProfiles().get(p);
-        long safeDelta = amount < 0 ? -Math.min(pr.getXp(), -amount) : amount;
-        if (safeDelta == 0 && pr.getXp() == 0) return;
-        long oldXp = pr.getXp();
         int oldLvl = pr.getLevel();
-        pr.setXp(oldXp + safeDelta);
+        if (amount > 0) {
+            long limit = dailyLimit();
+            amount = pr.creditDailyXp(LocalDate.now().toEpochDay(), amount, limit);
+            if (amount == 0) return;
+            if (pr.earnedToday() == limit) {
+                p.sendMessage(Util.mm("<gold>✦ Дневной лимит достигнут • " + Util.fmtNum(limit)
+                        + " XP</gold> <gray>Опыт снова начисляется с 00:00 по времени сервера.</gray>"));
+            }
+        } else {
+            // Spending or losing XP never replenishes the daily allowance.
+            pr.setXp(pr.getXp() + amount);
+        }
         int newLvl = pr.getLevel();
-        pr.setXp(Math.max(0L, pr.getXp()));
 
         plugin.getProfiles().syncClassPdc(p);
 

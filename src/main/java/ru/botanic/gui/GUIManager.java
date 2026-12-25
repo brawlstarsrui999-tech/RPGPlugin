@@ -75,8 +75,8 @@ public class GUIManager implements Listener {
                 List.of("<gray>У каждого игрока может быть только</gray>",
                         "<yellow><b>ОДИН класс — навсегда!</b></yellow>",
                         "",
-                        "<green>✔ Ботаник</green> <gray>— уже открыт и доступен!</gray>",
-                        "<light_purple>✔ Мечник</light_purple> <gray>— доступен!</gray>",
+                        "<green>✔ Ботаник</green> <gray>— урожай, эликсиры и магия природы</gray>",
+                        "<light_purple>✔ Мечник</light_purple> <gray>— ближний бой, копья и магия теней</gray>",
                         "<aqua>✔ Маг</aqua> <gray>— посохи, мана и заклинания</gray>"), true);
         inv.setItem(13, info);
 
@@ -183,6 +183,7 @@ public class GUIManager implements Listener {
             headLore.add("<gray>Опыт: <gold>" + Util.fmtNum(curXp) + " XP (МАКСИМУМ!)</gold>");
         }
         headLore.add("");
+        headLore.add(plugin.getXp().dailyProgress(pr));
         headLore.add("<gray>Умений открыто:</gray> <green>" + Math.min(20, lvl) + "/20</green>");
 
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);

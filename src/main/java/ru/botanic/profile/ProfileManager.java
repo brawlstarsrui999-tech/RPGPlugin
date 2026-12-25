@@ -69,6 +69,7 @@ public class ProfileManager implements Listener {
             catch(IllegalArgumentException ignored) { }
             p.setClassId(y.getString("class", null));
             p.setXp(y.getLong("xp", 0L));
+            p.restoreDailyXp(y.getLong("daily-xp.epoch-day", Long.MIN_VALUE), y.getLong("daily-xp.earned", 0L));
             p.setWelcomeKitGiven(y.getBoolean("welcome-kit-given", false));
             p.setCreatedAt(y.getLong("stats.created-at", p.getCreatedAt()));
             if (y.isConfigurationSection("cooldowns")) {
@@ -96,6 +97,10 @@ public class ProfileManager implements Listener {
         y.set("name", pr.getName());
         y.set("class", pr.getClassId());
         y.set("xp", pr.getXp());
+        if (pr.earnedToday() > 0) {
+            y.set("daily-xp.epoch-day", pr.xpDay());
+            y.set("daily-xp.earned", pr.earnedToday());
+        }
         y.set("level", pr.getLevel());
         y.set("welcome-kit-given", pr.isWelcomeKitGiven());
         y.set("claimed-gifts", new java.util.ArrayList<>(pr.getClaimedGifts()));

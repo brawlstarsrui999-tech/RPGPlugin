@@ -136,8 +136,10 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage("✘ Игрок " + target.getName() + " ещё не выбрал класс. Сначала: /rpg admin choose " + target.getName());
                     return;
                 }
+                long before = plugin.getProfiles().get(target).getXp();
                 plugin.getXpManager().addXp(target, amount, "Опыт");
-                sender.sendMessage("✔ Игроку " + target.getName() + " начислено " + amount + " XP (теперь ур. "
+                long credited = plugin.getProfiles().get(target).getXp() - before;
+                sender.sendMessage("✔ Игроку " + target.getName() + " начислено " + credited + " XP (теперь ур. "
                         + plugin.getProfiles().get(target).getLevel() + ", опыт " + plugin.getProfiles().get(target).getXp() + ").");
             }
             case "setxp", "setlevelxp" -> {

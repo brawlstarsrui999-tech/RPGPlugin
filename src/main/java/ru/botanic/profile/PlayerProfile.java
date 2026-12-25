@@ -15,6 +15,26 @@ public class PlayerProfile {
     private String name;
     private String classId; // null пока класс не выбран; "BOTANIC" и т.д. после выбора
     private long xp;
+    private long xpDay = Long.MIN_VALUE;
+    private long earnedToday;
+
+    public void restoreDailyXp(long day, long earned) {
+        xpDay = day;
+        earnedToday = Math.max(0L, earned);
+    }
+
+    public long xpDay() { return xpDay; }
+    public long earnedToday() { return earnedToday; }
+    public long earnedOn(long day) { return xpDay == day ? earnedToday : 0L; }
+
+    public long creditDailyXp(long day, long amount, long limit) {
+        long earned = earnedOn(day);
+        long gain = Math.min(amount, Math.min(limit - earned, Long.MAX_VALUE - xp));
+        if (gain <= 0) return 0;
+        restoreDailyXp(day, earned + gain);
+        xp += gain;
+        return gain;
+    }
     private final ShadowData shadow = new ShadowData();
     private final ShadowRules rules;
     public ShadowData shadow() { return shadow; }
