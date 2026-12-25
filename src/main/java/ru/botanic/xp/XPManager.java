@@ -32,7 +32,6 @@ import ru.botanic.RPGPlugin;
 import ru.botanic.Util;
 import ru.botanic.items.BotanicItemType;
 import ru.botanic.model.AbilityCatalog;
-import ru.botanic.model.AbilityInfo;
 import ru.botanic.model.Progression;
 import ru.botanic.profile.PlayerProfile;
 
@@ -121,6 +120,8 @@ public class XPManager implements Listener {
         } else if (pr.isMage()) {
             if(newLvl > oldLvl) {
                 p.sendMessage(Util.mm("<aqua>✦ Маг <gold>• Уровень " + newLvl + " <gray>• /rpg"));
+                int passive=plugin.mage().rules().passiveLevel();
+                if(oldLvl<passive && newLvl>=passive) p.sendMessage(Util.mm("<light_purple>✧ Открыто пассивное умение Поток маны"));
                 for(var spell:ru.botanic.mage.Spell.values()) if(spell.level>oldLvl && spell.level<=newLvl)
                     p.sendMessage(Util.mm("<gold>✧ Открыто заклинание <white>"+spell.title));
                 plugin.getProfiles().save(pr);
@@ -146,7 +147,6 @@ public class XPManager implements Listener {
         plugin.getProfiles().syncClassPdc(p);
         plugin.getRecipes().syncForPlayer(p);
         plugin.getAbilities().refreshModifiers(p);
-        plugin.getProfiles().refreshTabTitle(p);
         plugin.getProfiles().save(pr);
     }
 
@@ -180,10 +180,6 @@ public class XPManager implements Listener {
         p.sendMessage(Util.mm("<green>✦</green><dark_green>━━━━━━━━━━</dark_green> <white><b>Новый уровень Ботаника!</b></white> <dark_green>━━━━━━━━━━</dark_green> <green>✦</green>"));
         p.sendMessage(Util.mm("<gray>Теперь твой уровень:</gray> <yellow><b>" + newLvl + "</b></yellow> <gray>из 20</gray>"));
         for (int lvl = oldLvl + 1; lvl <= newLvl; lvl++) {
-            AbilityInfo info = AbilityCatalog.byLevel(lvl);
-            if (info == null) continue;
-            p.sendMessage(Util.mm("  <green>❖</green> <yellow>Ур. " + lvl + ":</yellow> <white>" + info.getName() + "</white>"
-                    + (info.isMilestone() ? " <gold>★</gold>" : "")));
             // Подарки ступеней — выдаются ровно один раз за историю профиля (не фармятся сбросом!)
             giveLevelGiftsOnce(p, pr, lvl);
         }
@@ -192,7 +188,6 @@ public class XPManager implements Listener {
 
         plugin.getRecipes().syncForPlayer(p);
         plugin.getAbilities().refreshModifiers(p);
-        plugin.getProfiles().refreshTabTitle(p);
         plugin.getProfiles().save(pr);
     }
 

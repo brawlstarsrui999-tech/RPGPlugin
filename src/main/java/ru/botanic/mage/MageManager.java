@@ -29,15 +29,19 @@ public final class MageManager implements Listener {
     private final List<Bolt> bolts=new ArrayList<>();
     private static final class State {
         long flight, barrier, rise, magnet;
+        int heldTicks;
         boolean previousAllowFlight;
     }
     private EntityDamageByEntityEvent spellDamage;
     private LivingEntity expectedTarget;
     private Player expectedCaster;
     private int ticks;
+    private final MageRules rules;
+    public MageRules rules() { return rules; }
 
     public MageManager(RPGPlugin plugin) {
         this.plugin=plugin;
+        rules=new MageRules(plugin.getConfig().getConfigurationSection("mage"));
         items=new MageItems(plugin);
         protection=new Protection(plugin);
     }
@@ -123,14 +127,14 @@ public final class MageManager implements Listener {
             if(spell==Spell.BUILD_FLIGHT) endFlight(p,state);
             return false;
         }
-        if(profile.getCooldownRemaining(spell.key())>0 || items.mana(tool,tier)<spell.mana) return false;
+        if(profile.getCooldownRemaining(spell.key())>0 || items.mana(tool,tier)<rules.cost(spell)) return false;
         if(!apply(p,spell,profile.getLevel(),state,now)) {
             p.sendMessage(Util.mm("<gold>✧ <gray>Сейчас это заклинание применить нельзя"));
             return false;
         }
         // Teleport callbacks may move the wand. A successful cast still consumes its mana.
-        items.setMana(tool,tier,items.mana(tool,tier)-spell.mana);
-        profile.startCooldown(spell.key(),spell.cooldown*1000L+(spell==Spell.BUILD_FLIGHT?state.flight-now:0));
+        items.setMana(tool,tier,items.mana(tool,tier)-rules.cost(spell));
+        profile.startCooldown(spell.key(),rules.cooldown(spell)+(spell==Spell.BUILD_FLIGHT?state.flight-now:0));
         var aura = switch (spell) {
             case FIREFLY -> Particle.GLOW;
             case BUILD_FLIGHT, FEATHER, COMBAT_FLIGHT -> Particle.CLOUD;
@@ -144,46 +148,47 @@ public final class MageManager implements Listener {
     }
 
     private boolean apply(Player p,Spell spell,int level,State state,long now) {
-        int bonus=spell.bonus(level);
+        long duration=rules.duration(spell,level);
+        int effectTicks=Math.max(1,(int)(duration/50));
         switch(spell) {
             case FIREFLY -> {
-                if(!p.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION,1200+bonus*20,0))) return false;
+                if(!p.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION,effectTicks,0))) return false;
             }
             case FIREBALL -> {
                 var eye=p.getEyeLocation();
-                bolts.add(new Bolt(p,eye,eye.getDirection(),28+bonus*.5,5,Spell.FIREBALL));
+                bolts.add(new Bolt(p,eye,eye.getDirection(),rules.stat(spell,"range")+spell.bonus(level)*rules.stat(spell,"bonus-range"),rules.damage(spell),spell));
             }
             case BUILD_FLIGHT -> {
                 if(p.getAllowFlight() || state.rise>0 || !protection.outsideRegions(p.getLocation())) return false;
                 state.previousAllowFlight=p.getAllowFlight();
                 p.setAllowFlight(true);
                 p.setFlying(true);
-                state.flight=now+300_000+bonus*1000L;
+                state.flight=now+duration;
             }
             case FEATHER -> {
-                if(!p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING,400+bonus*5,0))) return false;
+                if(!p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING,effectTicks,0))) return false;
             }
             case MAGNET -> {
-                if(magnetTargets(p,8+bonus*.1).isEmpty()) return false;
-                state.magnet=now+2000;
+                if(magnetTargets(p,rules.radius(spell,level)).isEmpty()) return false;
+                state.magnet=now+duration;
             }
             case COMBAT_FLIGHT -> {
                 if(state.rise>now || p.isFlying() || !protection.outsideRegions(p.getLocation())) return false;
-                if(!p.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION,300+bonus*4,0))) return false;
-                state.rise=now+15_000+bonus*200L;
+                if(!p.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION,effectTicks,0))) return false;
+                state.rise=now+duration;
             }
-            case BARRIER -> state.barrier=now+5000+bonus*100L;
+            case BARRIER -> state.barrier=now+duration;
             case RIFT -> {
                 Location origin=p.getLocation();
-                Location destination=destination(p,10);
+                Location destination=destination(p,rules.stat(spell,"distance"));
                 if(destination==null || !p.teleport(destination,PlayerTeleportEvent.TeleportCause.PLUGIN)) return false;
                 glyph(origin,Particle.PORTAL,70);
-                later(p,state,origin,20,()->rift(p,origin,level));
+                later(p,state,origin,Math.round(rules.stat(spell,"delay-seconds")*20),()->rift(p,origin,level));
             }
             case RESONANCE -> {
                 Location origin=p.getLocation();
                 wave(origin);
-                later(p,state,origin,30,()->resonance(p,origin));
+                later(p,state,origin,Math.round(rules.stat(spell,"delay-seconds")*20),()->resonance(p,origin));
             }
             default -> { return false; }
         }
@@ -266,7 +271,7 @@ public final class MageManager implements Listener {
         }
         glyph(center,Particle.REVERSE_PORTAL,80);
         origin.getWorld().playSound(origin,Sound.ENTITY_GENERIC_EXPLODE,3,.7f);
-        for(LivingEntity target:enemies(p,center,4+Spell.RIFT.bonus(level)*.1)) strike(p,target,12,Spell.RIFT);
+        for(LivingEntity target:enemies(p,center,rules.radius(Spell.RIFT,level))) strike(p,target,rules.damage(Spell.RIFT),Spell.RIFT);
     }
 
     private void wave(Location origin) {
@@ -281,28 +286,31 @@ public final class MageManager implements Listener {
 
     private void resonance(Player p,Location origin) {
         Location center=origin.clone().add(0,1.3,0);
-        var targets=enemies(p,center,12);
-        List<Location> streams=new ArrayList<>(10);
-        for(int i=0;i<10;i++) {
-            double angle=i*Math.PI/5;
-            Vector direction=i<targets.size()*2
+        var targets=enemies(p,center,rules.stat(Spell.RESONANCE,"radius"));
+        int waves=rules.count("spells.resonance.waves");
+        int hitsPerTarget=rules.count("spells.resonance.max-hits");
+        double reach=Math.min(8,rules.stat(Spell.RESONANCE,"radius"));
+        List<Location> streams=new ArrayList<>(waves);
+        for(int i=0;i<waves;i++) {
+            double angle=i*Math.PI*2/waves;
+            Vector direction=i<targets.size()*hitsPerTarget
                     ? targets.get(i%targets.size()).getBoundingBox().getCenter().subtract(center.toVector())
-                    : new Vector(Math.cos(angle)*8,0,Math.sin(angle)*8);
-            streams.add(center.clone().add(direction).add(0,6,0));
+                    : new Vector(Math.cos(angle)*reach,0,Math.sin(angle)*reach);
+            streams.add(center.clone().add(direction).add(0,rules.stat(Spell.RESONANCE,"fire-height"),0));
             int segments=Math.max(1,(int)Math.ceil(direction.length()));
             for(int step=1;step<=segments;step++) glyph(center.clone().add(direction.clone().multiply(step/(double)segments)),Particle.SONIC_BOOM,1);
         }
         State state=states.get(p.getUniqueId());
-        for(int pulse=0;pulse<3;pulse++) {
-            later(p,state,origin,6+12L*pulse,()-> {
-                for(Location top:streams) bolts.add(new Bolt(p,top.clone(),new Vector(0,-1,0),14,8,Spell.RESONANCE));
+        for(int pulse=0;pulse<rules.count("spells.resonance.fire-count");pulse++) {
+            later(p,state,origin,Math.round(20*(rules.stat(Spell.RESONANCE,"fire-delay-seconds")+rules.stat(Spell.RESONANCE,"fire-interval-seconds")*pulse)),()-> {
+                for(Location top:streams) bolts.add(new Bolt(p,top.clone(),new Vector(0,-1,0),rules.stat(Spell.RESONANCE,"fire-range"),rules.fireDamage(),Spell.RESONANCE));
             });
         }
         center.getWorld().playSound(center,Sound.ENTITY_WARDEN_SONIC_BOOM,1,.9f);
         Map<LivingEntity,Integer> hits=new LinkedHashMap<>();
-        for(int i=0;i<Math.min(10,targets.size()*2);i++) hits.merge(targets.get(i%targets.size()),1,Integer::sum);
+        for(int i=0;i<Math.min(waves,targets.size()*hitsPerTarget);i++) hits.merge(targets.get(i%targets.size()),1,Integer::sum);
         // Apply the combined damage once so vanilla hit invulnerability doesn't swallow the second pulse.
-        hits.forEach((target,count)->strike(p,target,10*count,Spell.RESONANCE));
+        hits.forEach((target,count)->strike(p,target,rules.damage(Spell.RESONANCE)*count,Spell.RESONANCE));
     }
 
     private void strike(Player p,LivingEntity target,double amount,Spell spell) {
@@ -313,11 +321,11 @@ public final class MageManager implements Listener {
         expectedTarget=target;
         expectedCaster=p;
         try {
-            target.damage(amount+(marked?2:0),p);
+            target.damage(amount+(marked?rules.damage(Spell.RUNE):0),p);
             if(spellDamage==null || spellDamage.isCancelled() || spellDamage.getFinalDamage()<=0) return;
             if(marked) runes.remove(key);
             else if(spell==Spell.FIREBALL && items.allowed(p,Spell.RUNE.level) && !target.isDead()) {
-                runes.put(key,now+8000);
+                runes.put(key,now+rules.duration(Spell.RUNE,0));
                 glyph(target.getLocation().add(0,target.getHeight(),0),Particle.ENCHANT,32);
             }
         } finally { expectedTarget=null; expectedCaster=null; spellDamage=null; }
@@ -340,7 +348,7 @@ public final class MageManager implements Listener {
         if(!(e.getEntity() instanceof Player p)) return;
         State state=states.get(p.getUniqueId());
         if(state==null || state.barrier<=System.currentTimeMillis()) return;
-        e.setDamage(e.getDamage()*.7);
+        e.setDamage(e.getDamage()*(1-Math.min(100,rules.stat(Spell.BARRIER,"reduction-percent"))/100));
         glyph(p.getLocation().add(0,1,0),Particle.END_ROD,12);
     }
 
@@ -366,7 +374,7 @@ public final class MageManager implements Listener {
             p.setFallDistance(0);
         }
         var profile=plugin.getProfiles().get(p);
-        profile.startCooldown(Spell.BUILD_FLIGHT.key(),Spell.BUILD_FLIGHT.cooldown*1000L);
+        profile.startCooldown(Spell.BUILD_FLIGHT.key(),rules.cooldown(Spell.BUILD_FLIGHT));
         plugin.getProfiles().save(profile);
     }
 
@@ -405,25 +413,37 @@ public final class MageManager implements Listener {
                 if(state.flight>0 && (now>=state.flight || !protection.outsideRegions(p.getLocation()))) endFlight(p,state);
                 if(state.rise>0 && state.rise<=now) {
                     state.rise=0;
-                    p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING,160,0));
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING,(int)(20*rules.stat(Spell.COMBAT_FLIGHT,"descent-seconds")),0));
                 }
                 if(state.magnet>now) {
-                    for(Item item:magnetTargets(p,8+Spell.MAGNET.bonus(plugin.getProfiles().get(p).getLevel())*.1)) {
+                    for(Item item:magnetTargets(p,rules.radius(Spell.MAGNET,plugin.getProfiles().get(p).getLevel()))) {
                         Vector pull=p.getLocation().add(0,.6,0).toVector().subtract(item.getLocation().toVector());
-                        if(pull.lengthSquared()>.05) item.setVelocity(pull.normalize().multiply(.44));
+                        if(pull.lengthSquared()>.05) item.setVelocity(pull.normalize().multiply(rules.stat(Spell.MAGNET,"strength")));
                     }
                 }
             }
             ItemStack tool=p.getInventory().getItemInMainHand();
             var tier=items.staff(tool);
-            if(tier==null || !items.allowed(p,tier.level)) continue;
-            if(ticks%10==0 && p.isInWater() && items.mana(tool,tier)<tier.capacity)
-                items.setMana(tool,tier,items.mana(tool,tier)+25);
+            if(tier==null || !items.allowed(p,tier.level) || p.getGameMode()==GameMode.SPECTATOR) {
+                if(state!=null) state.heldTicks=0;
+                continue;
+            }
+            int restore=ticks%10==0 && p.isInWater() ? (int)rules.value("water-mana-per-second") : 0;
+            if(items.allowed(p,rules.passiveLevel())) {
+                if(state==null) state=states.computeIfAbsent(p.getUniqueId(),id->new State());
+                state.heldTicks+=2;
+                if(state.heldTicks>=rules.passiveTicks()) {
+                    state.heldTicks=0;
+                    restore+=rules.passiveMana();
+                }
+            } else if(state!=null) state.heldTicks=0;
+            if(restore>0 && items.mana(tool,tier)<items.capacity(tier))
+                items.setMana(tool,tier,items.mana(tool,tier)+restore);
             if(ticks%5==0 && !items.isMana(p.getOpenInventory().getTopInventory())) {
                 Spell spell=selected(p);
                 String ready=items.allowed(p,spell.level) ? readiness(p,spell) : "Ур. "+spell.level;
-                if(items.mana(tool,tier)<spell.mana && ready.equals("Готово")) ready="Мало маны";
-                p.sendActionBar(Util.mm("<aqua>✦ "+items.mana(tool,tier)+"/"+tier.capacity
+                if(items.mana(tool,tier)<rules.cost(spell) && ready.equals("Готово")) ready="Мало маны";
+                p.sendActionBar(Util.mm("<aqua>✦ "+items.mana(tool,tier)+"/"+items.capacity(tier)
                         +" <gray>◆ <white>"+spell.title+" <gray>• <gold>"+ready));
             }
         }

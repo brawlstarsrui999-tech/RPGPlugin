@@ -268,6 +268,88 @@ gem(16,16,5,A);s('slow')
 boot(R);leaf(14,15,-1,P);s('haste')
 wings(P);D(16,16,8,14,Y[3]);D(16,16,7,12,P[1]);gem(16,16,6,R);star(16,16,Y,4);s('awakening')
 
+# Navigation emblems
+def menu(id):save('menu/'+id)
+def book(p):
+ B(4,6,26,27,p[0]);B(5,5,26,25,Y[4]);B(5,4,26,22,p[1]);B(7,3,25,20,p[2])
+ B(7,3,9,21,p[3]);L([6,4,25,4,25,20],p[4]);L([6,25,24,25],Y[2])
+ for y in (7,16):B(4,y,10,y+2,Y[3])
+def disk(p):
+ C(16,16,13,p[1]);C(16,15,12,p[3]);C(16,15,10,p[0]);d.arc((4,3,28,27),185,305,p[5],2)
+def crystal(p):
+ F([(16,3),(26,18),(25,24),(18,29),(10,27),(6,21),(7,16)],p[1])
+ F([(16,4),(23,18),(22,23),(15,27),(9,23),(8,17)],p[3])
+ F([(16,5),(15,19),(9,22),(9,17)],p[4]);star(16,19,p,5)
+for mode in ('back','next'):
+ def arrow(pts,c):F([(31-x if mode=='next' else x,y) for x,y in pts],c)
+ arrow([(2,16),(16,3),(16,10),(27,10),(29,16),(27,22),(16,22),(16,29)],P[1])
+ arrow([(3,15),(15,4),(15,11),(27,11),(27,19),(15,19),(15,26)],P[3])
+ arrow([(3,15),(15,4),(15,11),(27,11),(27,14)],P[4])
+ gem(10 if mode=='next' else 21,15,4,Y);menu(mode)
+F([(3,20),(8,15),(13,3),(23,2),(17,7),(24,15),(29,20)],P[2])
+L([4,19,27,19],P[4],4);L([9,14,22,14],Y[3],3);gem(16,14,4,A)
+for x in (11,19):B(x,22,x+2,25,A[4])
+star(26,6,R);menu('mage')
+leaf(15,27,-1);leaf(16,27);stem(16,23);gem(16,10,7,G);star(16,9,Y,4);menu('botanic')
+shield(P);sword(S);star(6,5,P);menu('swordsman')
+for x,y,p in [(7,17,G),(24,17,R),(16,12,P)]:
+ C(x,y+6,5,p[1]);C(x,y,5,p[3]);L([x-2,y-2,x,y-3],p[5],2)
+star(16,4,Y);menu('classes')
+book(P);gem(17,12,6,A);star(17,11,Y);menu('spells')
+book(Y);feather(A);menu('guide')
+for x,y in [(6,8),(16,6),(26,8)]:L([16,24,16,18,x,y],G[2],3);gem(x,y,4,G)
+gem(16,23,5,Y);menu('branches')
+for x in (5,13,21):
+ for y in (5,13,21):
+  B(x,y,x+6,y+6,Y[1]);B(x,y,x+5,y+4,Y[3]);L([x,y,x+5,y],Y[4])
+L([5,27,22,10],S[0],6);L([5,27,22,10],S[3],3)
+F([(12,6),(16,2),(29,15),(25,20)],A[2]);L([13,6,16,3,28,15],A[5],2);gem(20,11,3,Y);menu('craft')
+orb(16,19,10,G);B(12,6,20,11,A[4]);B(13,3,19,6,Y[2]);B(10,7,22,9,Y[3]);star(16,19,Y,6);star(26,9,G);menu('xp')
+for i in range(3):
+ x=5+8*i;y=19-i*5;B(x,y,x+5,26,P[2]);B(x,y,x+2,24,P[3]);B(x,y,x+5,y+1,P[4])
+L([4,13,11,7,14,10,22,3],Y[3],2);star(23,4,Y);menu('levels')
+disk(Y)
+for x,y in [(16,7),(16,23),(8,15),(24,15)]:D(x,y,1,1,Y[4])
+L([16,9,16,15,21,18],A[4],2);gem(16,15,3,P);menu('clock')
+disk(S);F([(7,24),(13,12),(25,6),(19,18)],R[3]);F([(7,24),(13,12),(19,18)],A[4]);gem(16,15,3,Y);menu('compass')
+for status,p in [('locked',R),('unlocked',G)]:
+ x=16 if p==R else 10
+ d.arc((x-7,3,x+7,20),180,360,S[4],4);L([x-6,11,x-6,17],S[4],4)
+ if p==R:L([22,11,22,16],S[4],4)
+ B(6,13,26,27,p[1]);B(7,13,25,24,p[3]);L([7,13,25,13],p[4],2)
+ if p==R:C(16,18,3,K);B(15,18,17,23,K)
+ else:L([10,18,14,22,22,15],W,3)
+ menu(status)
+shield(G);gem(16,15,6,Y);star(16,14,G);menu('bound')
+F([(3,8),(11,15),(16,4),(21,15),(29,8),(25,26),(7,26)],Y[2])
+L([3,8,11,15,16,4,21,15,29,8],Y[4],2);B(7,22,25,24,Y[4]);gem(16,19,5,R);menu('milestone')
+for x in (9,16,23):
+ L([x,9,15,28],G[3],2)
+ for y in range(6,19,4):D(x,y,3,4,Y[2]);D(x-1,y-1,2,2,Y[4])
+leaf(15,26,-1);leaf(16,26);menu('harvest')
+B(5,22,26,27,Y[1]);L([5,22,26,22],Y[3],2);stem(15,21);star(16,5,G);menu('seed')
+for x in (6,24):C(x,10,4,Y[1]);D(x,6,2,3,Y[4])
+B(6,8,25,24,S[4]);B(7,8,16,20,Y[1]);B(9,14,11,16,K);B(20,14,22,16,K)
+B(9,19,22,26,R[4]);B(11,21,13,23,R[1]);B(18,21,20,23,R[1]);menu('animals')
+F([(3,10),(10,14),(17,7),(25,10),(29,17),(23,23),(14,22),(10,18),(3,23)],A[2])
+L([4,11,10,15,17,8,24,10],A[4],2);L([13,19,22,21,27,17],Y[4],3);C(22,14,2,K);star(9,6,A);menu('fish')
+heart(15,13,R);leaf(15,27,-1);leaf(16,27);menu('breed')
+L([5,5,25,25],R[3],6);L([4,4,25,25],R[5],2);L([16,26,26,16],Y[3],3);sword(A);menu('pvp')
+for p,id in [(G,'monster'),(P,'elite')]:
+ if id=='elite':
+  for x in (5,26):D(x,10,3,8,Y[3])
+ B(6,7,25,26,p[1]);B(6,6,24,23,p[3]);B(6,6,24,10,p[2])
+ for x in (9,18):B(x,14,x+4,16,p[0]);L([x,14,x+3,14],R[4],2)
+ B(13,19,18,23,p[1]);B(15,18,16,20,K)
+ if id=='elite':gem(16,8,4,R)
+ menu(id)
+crystal(A);menu('water')
+for y in (6,13,20):
+ B(5,y,26,y+6,Y[0]);B(5,y,25,y+4,Y[2]);L([6,y,25,y],Y[4])
+leaf(17,18);menu('wood')
+D(16,16,12,14,P[2]);D(16,16,10,12,P[1]);L([9,17,16,10,23,17],Y[3],4);B(14,12,18,23,Y[4]);star(16,7,Y);menu('upgrade')
+crystal(P);star(16,18,A,5);star(6,9,R);star(25,6,P);menu('passive')
+
 def png(img):
  buf=BytesIO();img.save(buf,format='PNG');return buf.getvalue()
 pack='TwixRPG-1.21.11.zip'
@@ -285,13 +367,13 @@ with ZipFile(pack,'w') as z:
   write(prefix+'items/'+id+'.json',{'model':{'type':'minecraft:model','model':model}})
   write(prefix+'models/item/'+id+'.json',{'parent':'minecraft:item/'+('handheld' if handheld else 'generated'),'textures':{'layer0':model}})
 print(len(sprites),hashlib.sha1(open(pack,'rb').read()).hexdigest())
-sheet=Image.new('RGB',(1100,1120),'#100f20')
+sheet=Image.new('RGB',(1100,1600),'#100f20')
 draw=ImageDraw.Draw(sheet)
 def label(x,y,txt,size,color):
  draw.text((x,y),txt,font=ImageFont.truetype('DejaVuSans-Bold.ttf',size),fill=color)
 label(42,22,'TwixRPG',36,'#fff0cb');label(780,38,'1.21.11   /   32 × 32 px',20,'#ada5d2')
 y=92
-for name,group,c in [('ПРЕДМЕТЫ',list(sprites)[:14],'#ffc965'),('БОТАНИК',list(sprites)[14:36],'#86f1b9'),('МАГ',list(sprites)[36:46],'#fe9aa5'),('МЕЧНИК',list(sprites)[46:],'#c39aff')]:
+for name,group,c in [('ПРЕДМЕТЫ',list(sprites)[:14],'#ffc965'),('БОТАНИК',list(sprites)[14:36],'#86f1b9'),('МАГ',list(sprites)[36:46],'#fe9aa5'),('МЕЧНИК',list(sprites)[46:61],'#c39aff'),('МЕНЮ',list(sprites)[61:],'#ffd585')]:
  label(44,y,name,21,c);y+=42
  for i,id in enumerate(group):
   x=44+i%11*93;v=y+i//11*96

@@ -4,6 +4,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Color;
 import org.bukkit.Material;
+import static ru.botanic.model.AbilityCatalog.setting;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -82,11 +83,11 @@ public class ItemManager implements Listener {
                 lore.add("");
                 lore.add("<white>✦ <green>Мгновенный рост:</green> возьми Сферу</white>");
                 lore.add("<white>   в любую руку и нажми <yellow>Shift+ПКМ</yellow>:</white>");
-                lore.add("<white>   пшеница и овощи в радиусе <yellow>10 блоков</yellow></white>");
+                lore.add("<white>   пшеница и овощи в радиусе <yellow>"+setting("sphere.radius")+" блоков</yellow></white>");
                 lore.add("<white>   сразу становятся зрелыми!</white>");
-                lore.add("<green>   Перезарядка всего: 2 секунды!</green>");
-                lore.add("<#FF7EB6>✦ Ульта «Лес» (ПКМ без Shift, 20 с):</#FF7EB6>");
-                lore.add("<#FF7EB6>   щиты, лечение и замедление (КД 120 с).</#FF7EB6>");
+                lore.add("<green>   Перезарядка "+setting("sphere.cooldown-seconds")+" с</green>");
+                lore.add("<#FF7EB6>✦ Ульта «Лес» (ПКМ без Shift, "+setting("forest.duration-seconds")+" с):</#FF7EB6>");
+                lore.add("<#FF7EB6>   щиты, лечение и замедление (КД "+setting("forest.cooldown-seconds")+" с).</#FF7EB6>");
                 lore.add("<aqua>   Скорость: ×2 бег • ×5 плавание!</aqua>");
             }
             case COMPOST -> {

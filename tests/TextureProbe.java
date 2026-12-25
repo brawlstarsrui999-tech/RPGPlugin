@@ -25,7 +25,7 @@ public class TextureProbe extends JavaPlugin {
             migrationRequiresPluginTagsAndPreservesVanilla();
             try { allItemsAndMenusMatchResourcePack(); }
             catch(IOException ex){throw new IllegalStateException(ex);}
-            getLogger().info("TEXTURE_PASS 61 models and vanilla isolation");
+            getLogger().info("TEXTURE_PASS 91 models and vanilla isolation");
             return true;
         });
     }
@@ -51,7 +51,13 @@ public class TextureProbe extends JavaPlugin {
     }
 
     private void collect(Set<String> ids) {
-        for(var item:player.getOpenInventory().getTopInventory().getContents())
+        var inv=player.getOpenInventory().getTopInventory();
+        var h=(ru.botanic.gui.BotanicGuiHolder)inv.getHolder();
+        assertNotNull(h,"RPG menu");
+        h.getActions().forEach((slot,action)->assertNotNull(inv.getItem(slot).getItemMeta().getItemModel(),h.getScreen()+"/"+action));
+        if(h.getScreen().equals("mage-hub") || h.getScreen().equals("shadow-hub"))
+            assertEquals(1L,h.getActions().values().stream().filter(a->a.equals("open:xp")||a.equals("open:levels")).count());
+        for(var item:inv.getContents())
             if(item!=null && item.hasItemMeta() && item.getItemMeta().hasItemModel())
                 ids.add(item.getItemMeta().getItemModel().getKey());
     }
@@ -72,6 +78,23 @@ public class TextureProbe extends JavaPlugin {
         for(var cls:RpgClass.values()) {
             plugin.getProfiles().resetProfile(player);
             assertTrue(plugin.getClasses().chooseClass(player,cls));
+            var gui=plugin.getGui();
+            gui.openChoose(player); collect(used);
+            gui.openMain(player); collect(used);
+            if(cls==RpgClass.BOTANIC) {
+                gui.openXp(player); collect(used);
+                gui.openBranches(player); collect(used);
+                gui.openAbilityDetail(player,10); collect(used);
+                gui.openItems(player); collect(used);
+                gui.openRecipeDetail(player,"hoe2"); collect(used);
+            }
+            if(cls==RpgClass.MAGE) {
+                gui.openRecipes(player); collect(used);
+                for(String recipe:List.of("WOOD","furnace")) {
+                    gui.openMageRecipe(player,recipe); collect(used);
+                    assertFalse(player.getOpenInventory().getTopInventory().getItem(21).getItemMeta().hasItemModel());
+                }
+            }
             plugin.getGui().openAbilities(player);
             collect(used);
             plugin.getXp().setXp(player,85000,"test");
@@ -84,7 +107,7 @@ public class TextureProbe extends JavaPlugin {
             assertFalse(zip.stream().anyMatch(entry -> entry.getName().startsWith("assets/minecraft/")));
             for(String path:used) for(String file:List.of("items/"+path+".json","models/item/"+path+".json","textures/item/"+path+".png"))
                 assertNotNull(zip.getEntry("assets/twixrpg/"+file),file);
-            assertEquals(61,used.size(),used.toString());
+            assertEquals(91,used.size(),used.toString());
         }
     }
 }

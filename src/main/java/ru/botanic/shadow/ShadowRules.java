@@ -28,6 +28,8 @@ public final class ShadowRules {
         var blade = column("blade-hp");
         var capacity = column("capacity");
         var range = column("range");
+        double scale = config.getDouble("damage-multiplier", 2.5);
+        if (!Double.isFinite(scale) || scale <= 0) throw new IllegalArgumentException("swordsman.damage-multiplier > 0");
         slashLevel = unlock(slash);
         spearLevel = unlock(spear);
         bladeLevel = unlock(blade);
@@ -35,8 +37,8 @@ public final class ShadowRules {
             long threshold = xp.get(i).longValue();
             if (i == 0 ? threshold != 0 : threshold <= ranks[i - 1].xp())
                 throw new IllegalArgumentException("swordsman.xp-levels: ожидается 0 и строго возрастающие пороги");
-            ranks[i] = new Rank(threshold, sword.get(i), speed.get(i), slash.get(i), spear.get(i),
-                    blade.get(i), capacity.get(i).intValue(), range.get(i), i + 1 >= awakening);
+            ranks[i] = new Rank(threshold, sword.get(i), speed.get(i), slash.get(i)*scale, spear.get(i)*scale,
+                    blade.get(i)*scale, capacity.get(i).intValue(), range.get(i), i + 1 >= awakening);
         }
     }
 

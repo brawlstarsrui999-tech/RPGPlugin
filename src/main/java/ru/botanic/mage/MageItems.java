@@ -61,6 +61,12 @@ public final class MageItems implements Listener {
         return profile.isMage() && profile.getLevel()>=level;
     }
 
+    public int capacity(Staff staff) {
+        return Math.max(1,plugin.getConfig().getInt("mage.staff-capacity."+staff.name().toLowerCase(Locale.ROOT),staff.capacity));
+    }
+    public int chargeMana() { return Math.max(1,plugin.getConfig().getInt("mage.furnace.mana")); }
+    public double chargeSeconds() { return Math.max(.5,plugin.getConfig().getDouble("mage.furnace.charge-seconds")); }
+
     public ItemStack create(Staff staff) {
         ItemStack item=new ItemStack(staff.icon);
         item.editMeta(meta -> {
@@ -71,28 +77,28 @@ public final class MageItems implements Listener {
             meta.displayName(Util.mm("<"+staff.color+"><b>✦ "+staff.label+" посох"));
             meta.getPersistentDataContainer().set(staffKey,PersistentDataType.STRING,staff.name());
         });
-        setMana(item,staff,staff.capacity);
+        setMana(item,staff,capacity(staff));
         return item;
     }
 
     public int mana(ItemStack item,Staff staff) {
-        return Math.clamp(item.getPersistentDataContainer().getOrDefault(manaKey,PersistentDataType.INTEGER,0),0,staff.capacity);
+        return Math.clamp(item.getPersistentDataContainer().getOrDefault(manaKey,PersistentDataType.INTEGER,0),0,capacity(staff));
     }
 
     void setMana(ItemStack item,Staff staff,int amount) {
-        int stored=Math.clamp(amount,0,staff.capacity);
+        int stored=Math.clamp(amount,0,capacity(staff));
         item.editMeta(meta -> {
             meta.getPersistentDataContainer().set(manaKey,PersistentDataType.INTEGER,stored);
             meta.lore(List.of(Util.mm("<gray>Только для Мага • уровень "+staff.level),
-                    Util.mm("<aqua>✦ Мана <white>"+stored+" / "+staff.capacity),
+                    Util.mm("<aqua>✦ Мана <white>"+stored+" / "+capacity(staff)),
                     Util.mm("<gray>ПКМ • выбрать заклинание"),Util.mm("<gray>ЛКМ • применить заклинание")));
         });
     }
 
     public ItemStack furnaceItem() {
         var item=Util.item(Material.FURNACE,"<gradient:#50E8FF:#FFD47B><b>✦ Печь маны",
-                "<gray>Только для Мага • уровень 15","<aqua>Посох + ведро воды • 1000 маны за 5 с",
-                "<gray>Полный заряд • одно восстановление 1000 маны");
+                "<gray>Только для Мага • уровень 15","<aqua>Посох + ведро воды • "+chargeMana()+" маны за "+MageRules.n(chargeSeconds())+" с",
+                "<gray>Полный заряд • одно восстановление "+chargeMana()+" маны");
         item.editMeta(meta -> {
             meta.setItemModel(TwixModels.key("mage/furnace"));
             meta.getPersistentDataContainer().set(furnaceKey,PersistentDataType.BYTE,(byte)1);
@@ -185,7 +191,7 @@ public final class MageItems implements Listener {
                 && (!(e.getPlayer() instanceof Player p) || !allowed(p,15))) e.setCancelled(true);
     }
 
-    boolean isMana(Inventory inv) { return inv.getHolder() instanceof Furnace f && tagged(f); }
+    boolean isMana(Inventory inv) { return inv!=null && inv.getHolder() instanceof Furnace f && tagged(f); }
     @EventHandler(ignoreCancelled=true) public void hopper(InventoryMoveItemEvent e) {
         if(isMana(e.getSource()) || isMana(e.getDestination())) e.setCancelled(true);
     }
@@ -255,7 +261,7 @@ public final class MageItems implements Listener {
             boolean space=output==null || output.getType()==Material.BUCKET && output.getAmount()<output.getMaxStackSize();
             if(charge<1000 && (submerged || bucket && space)) {
                 if(ready==0) {
-                    ready=now+5000;
+                    ready=now+Math.round(chargeSeconds()*1000);
                     data.set(storedReady,PersistentDataType.LONG,ready);
                 } else if(now>=ready) {
                     if(!submerged) {
@@ -271,8 +277,8 @@ public final class MageItems implements Listener {
                 ready=0;
                 data.remove(storedReady);
             }
-            if(charge==1000 && tier!=null && mana(tool,tier)<tier.capacity) {
-                setMana(tool,tier,mana(tool,tier)+1000);
+            if(charge==1000 && tier!=null && mana(tool,tier)<capacity(tier)) {
+                setMana(tool,tier,mana(tool,tier)+chargeMana());
                 inventory.setSmelting(tool);
                 data.set(storedCharge,PersistentDataType.INTEGER,0);
                 charge=0;
@@ -280,7 +286,7 @@ public final class MageItems implements Listener {
                 loc.getWorld().spawnParticle(Particle.ENCHANT,loc.clone().add(.5,1,.5),24,.35,.3,.35,.1);
             }
 
-            String status=charge==1000?"<green>Готово • 1000 маны":ready>0?"<gold>Зарядка • "+Util.fmtDuration(ready-now):bucket && !space?"<gold>Заберите пустые вёдра":"<gray>Нужна вода или ведро воды";
+            String status=charge==1000?"<green>Готово • "+chargeMana()+" маны":ready>0?"<gold>Зарядка • "+Util.fmtDuration(ready-now):bucket && !space?"<gold>Заберите пустые вёдра":"<gray>Нужна вода или ведро воды";
             for(var viewer:inventory.getViewers())
                 if(viewer instanceof Player player) player.sendActionBar(Util.mm("<aqua>✦ Печь маны <dark_gray>◆ "+status));
         }

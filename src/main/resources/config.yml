@@ -2,7 +2,7 @@
 #  RPGPlugin — настройки классов (Paper 1.21.11)
 # ==========================================================
 #  Один игрок = один выбранный класс.
-#  Активны Ботаник и Мечник.
+#  Активны Ботаник, Мечник и Маг.
 #  Три класса с накопительным опытом.
 
 xp:
@@ -24,14 +24,21 @@ growth:
   l20-percent: 25        # L20 «Аватар Природы»: постоянная аура 15×15 (+25%)
   l20-drop-percent: 10   # L20 «Аватар Природы»: +10% к дропу (накопительные кредиты)
 
-# Именной бейдж «Аватар Природы» в таб-списке игроков на 20 уровне
-avatar-tab-badge: true
+botanic:
+  spirit: {cooldown-seconds: 120, duration-seconds: 30, interval-seconds: 1.5, radius: 5}
+  shield: {cooldown-seconds: 60, duration-seconds: 3, health-percent: 30}
+  bloom: {cooldown-seconds: 300, duration-seconds: 15, radius: 10}
+  forest: {cooldown-seconds: 120, duration-seconds: 20, radius: 10, heal-hp: 2, interval-seconds: 2}
+  sphere: {cooldown-seconds: 2, radius: 10}
 
 # Автосохранение профилей и посевов (секунды)
 autosave-seconds: 60
 
 swordsman:
   balance-version: 3
+  # Итоговый урон = значение из таблицы * множитель. Не влияет на обычные удары и снижение максимума HP.
+  damage-multiplier: 2.5
+  slash-hud: true
   # Накопленный XP. Каждая колонка содержит ровно 20 значений.
   # Ноль урона закрывает навык. Проценты заменяют предыдущие.
   xp-levels: [0,750,1500,3000,6000,8000,11000,16000,20000,30000,35000,40000,43000,45000,55000,63000,65000,66000,70000,85000]
@@ -109,3 +116,33 @@ swordsman:
 
 mage:
   vanilla-xp-multiplier: 5
+  # Умножает базовые значения damage-hp и fire-damage-hp один раз.
+  damage-multiplier: 3.0
+  passive: {level: 12, interval-seconds: 15, mana: 50}
+  water-mana-per-second: 25
+  staff-capacity: {wood: 750, stone: 2000, iron: 5000, diamond: 7500, netherite: 10000}
+  furnace: {charge-seconds: 5, mana: 1000}
+  spells:
+    firefly: {mana: 75, cooldown-seconds: 30, duration-seconds: 60, bonus-seconds: 1}
+    fireball: {mana: 250, cooldown-seconds: 15, damage-hp: 5, range: 28, bonus-range: 0.5}
+    build_flight: {mana: 300, cooldown-seconds: 60, duration-seconds: 300, bonus-seconds: 1}
+    feather: {mana: 150, cooldown-seconds: 40, duration-seconds: 20, bonus-seconds: 0.25}
+    magnet: {mana: 125, cooldown-seconds: 30, radius: 8, bonus-radius: 0.1, duration-seconds: 2, strength: 0.44}
+    combat_flight: {mana: 450, cooldown-seconds: 30, duration-seconds: 15, bonus-seconds: 0.2, descent-seconds: 8}
+    barrier: {mana: 350, cooldown-seconds: 60, reduction-percent: 30, duration-seconds: 5, bonus-seconds: 0.1}
+    rift: {mana: 550, cooldown-seconds: 60, distance: 10, delay-seconds: 1, radius: 4, bonus-radius: 0.1, damage-hp: 12}
+    rune: {damage-hp: 2, duration-seconds: 8}
+    resonance:
+      mana: 2000
+      cooldown-seconds: 90
+      damage-hp: 10
+      delay-seconds: 1.5
+      radius: 12
+      waves: 10
+      max-hits: 2
+      fire-damage-hp: 8
+      fire-count: 3
+      fire-delay-seconds: 0.3
+      fire-interval-seconds: 0.6
+      fire-height: 6
+      fire-range: 14

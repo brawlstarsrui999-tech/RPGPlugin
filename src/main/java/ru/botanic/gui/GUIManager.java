@@ -19,6 +19,7 @@ import ru.botanic.RPGPlugin;
 import ru.botanic.Util;
 import ru.botanic.items.BotanicItemType;
 import ru.botanic.model.AbilityCatalog;
+import static ru.botanic.model.AbilityCatalog.setting;
 import ru.botanic.model.AbilityInfo;
 import ru.botanic.model.Progression;
 import ru.botanic.model.RpgClass;
@@ -48,6 +49,10 @@ public class GUIManager implements Listener {
     }
 
     public void refreshShadow(Player p) { shadowMenu.refresh(p); }
+
+    public void openMageRecipe(Player p,String id) {
+        if(plugin.getProfiles().get(p).isMage()) mageMenu.recipe(p,id);
+    }
 
     public void openMageSpells(Player p) {
         if(plugin.getProfiles().get(p).isMage()) mageMenu.spells(p);
@@ -97,7 +102,10 @@ public class GUIManager implements Listener {
         inv.setItem(40, xpBtn);
         h.getActions().put(40, "open:xp");
 
-        if (pr.isSwordsman()) {
+        if (pr.isMage()) {
+            putButton(inv,h,49,Material.ARROW,"<aqua>Меню Мага",List.of(),"open:main");
+            inv.setItem(40,Util.item(Material.EXPERIENCE_BOTTLE,"<gold>Опыт Мага"));
+        } else if (pr.isSwordsman()) {
             putButton(inv, h, 49, Material.ARROW, "<light_purple>Меню Мечника", List.of(), "open:main");
             inv.setItem(40, Util.item(Material.EXPERIENCE_BOTTLE, "<yellow>Опыт Мечника"));
         } else if (pr.isBotanic()) {
@@ -106,6 +114,7 @@ public class GUIManager implements Listener {
             h.getActions().put(49, "open:hub");
         }
 
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -120,7 +129,7 @@ public class GUIManager implements Listener {
             lore.add("<green>✦ Эликсиры, грибы и магия цветения</green>");
             lore.add("<green>✦ Дух-помощник и живой питомец</green>");
             lore.add("<green>✦ Мотыга ×2, Топор ×2, Сфера Природы</green>");
-            lore.add("<green>✦ Вершина: титул «Аватар Природы»</green>");
+            lore.add("<green>✦ Вершина: «Аватар Природы»</green>");
             lore.add("");
             if (chosenByMe) {
                 lore.add("<gold>✔ Ты уже выбрал Ботаника!</gold>");
@@ -164,7 +173,7 @@ public class GUIManager implements Listener {
         List<String> headLore = new ArrayList<>();
         headLore.add("<gray>Класс:</gray> <green><b>Ботаник</b></green> <dark_gray>|</dark_gray> <gray>Уровень:</gray> <yellow><b>" + lvl + "</b></yellow>");
         headLore.add("<gray>Ступень пути:</gray> " + AbilityCatalog.milestoneNameForLevel(lvl));
-        if (lvl >= 20) headLore.add("<gold>✦ Титул: «Аватар Природы»</gold>");
+        if (lvl >= 20) headLore.add("<gold>✦ Ступень: «Аватар Природы»</gold>");
         headLore.add("");
         headLore.add(Progression.bar(seg, 10) + " <yellow>" + Math.round(seg * 100) + "%</yellow>");
         if (nextXp > 0) {
@@ -220,6 +229,7 @@ public class GUIManager implements Listener {
 
         putButton(inv, h, 49, Material.GRASS_BLOCK, "<gray>Классы (информация)</gray>",
                 List.of("<gray>Все классы сервера.</gray>"), "open:choose");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -259,6 +269,7 @@ public class GUIManager implements Listener {
         inv.setItem(45, Util.item(Material.LIME_DYE, "<green>Сияющие иконки = открыты</green>"));
         inv.setItem(53, Util.item(Material.GRAY_DYE, "<gray>Обычные иконки = закрыты</gray>"));
         putBack(inv, h, 49, "open:main");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -308,6 +319,7 @@ public class GUIManager implements Listener {
         }
 
         putBack(inv, h, 49, "open:abilities");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -382,7 +394,7 @@ public class GUIManager implements Listener {
         // Карточка 4: Аватар Природы (ур. 20) + Druid 20 в сводке
         branchCard(inv, h, 25, 20, lvl, "<gradient:#38F9D7:#FFD700><b>4. Аватар Природы ★</b></gradient>",
                 List.of("<gray>Вершина пути — 20 уровень!</gray>",
-                        "<gray>Титул игрока:</gray>",
+                        "<gray>Ступень пути:</gray>",
                         "<gold><b>«Аватар Природы»</b></gold>",
                         "<gray>В итоговой сводке ступени 20:</gray>",
                         "<aqua><b>«Druid (ур. 20) → всё вместе</b></aqua>",
@@ -392,6 +404,7 @@ public class GUIManager implements Listener {
                         "<yellow>ур. 20 аура 15×15, «Лес», Сфера Природы!</yellow>"));
 
         putBack(inv, h, 49, "open:hub");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -464,6 +477,7 @@ public class GUIManager implements Listener {
         }
 
         putBack(inv, h, 49, "open:main");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -525,6 +539,7 @@ public class GUIManager implements Listener {
                         "<gray>Другие классы рецепт не заберут.</gray>")));
 
         putBack(inv, h, 49, "open:recipes");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -559,6 +574,7 @@ public class GUIManager implements Listener {
         }
 
         putBack(inv, h, 49, "open:hub");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -598,7 +614,7 @@ public class GUIManager implements Listener {
                 List.of("<gray>За посадку культур на грядки (и на</gray>",
                         "<gray>гидропонику с уровня 18).</gray>",
                         "<gray>Анти-спам: на том же месте — раз</gray>",
-                        "<gray>в 30 секунд.</gray>"), "none");
+                        "<gray>в "+plugin.getConfig().getInt("plant-xp-cooldown-seconds")+" с.</gray>"), "none");
         h.getActions().remove(20);
 
         putButton(inv, h, 21, Material.MILK_BUCKET, "<green><b>Мирные мобы</b></green> <yellow>+" + xpm.passiveXp() + " XP</yellow>",
@@ -651,6 +667,7 @@ public class GUIManager implements Listener {
         inv.setItem(33, Util.item(Material.NETHER_STAR, "<gold><b>Звёздные вехи пути</b></gold>", msLore, false));
 
         putBack(inv, h, 49, "open:main");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -699,6 +716,7 @@ public class GUIManager implements Listener {
         }
 
         putBack(inv, h, 49, "open:xp");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -716,8 +734,8 @@ public class GUIManager implements Listener {
         int spiritLeft = plugin.getAbilities().magic().getSpiritRemainingSeconds(p);
         putButton(inv, h, 19, Material.AMETHYST_SHARD, "<green><b>Дух Природы</b></green> <gray>(Ур. 10)</gray>",
                 List.of(lvl >= 10 ? "<green>Умение открыто</green>" : "<red>Нужен уровень 10</red>",
-                        spiritLeft > 0 ? "<green>Дух сейчас работает ещё " + spiritLeft + " с!</green>" : "<gray>30 с работы • Радиус 5 • Спокойный темп</gray>",
-                        spCd > 0 ? "<yellow>Перезарядка (осталось): " + Util.fmtDuration(spCd) + "</yellow>" : "<green>✔ Перезарядка готова (КД 2 мин)</green>",
+                        spiritLeft > 0 ? "<green>Дух сейчас работает ещё " + spiritLeft + " с!</green>" : "<gray>"+setting("spirit.duration-seconds")+" с работы • Радиус "+setting("spirit.radius")+" • Спокойный темп</gray>",
+                        spCd > 0 ? "<yellow>Перезарядка (осталось): " + Util.fmtDuration(spCd) + "</yellow>" : "<green>✔ Перезарядка готова (КД "+setting("spirit.cooldown-seconds")+" с)</green>",
                         "",
                         "<yellow>» Нажми — призвать Духа</yellow>",
                         "<gray>Также: /rpg cast spirit</gray>"), true, "cast:spirit");
@@ -725,8 +743,8 @@ public class GUIManager implements Listener {
         long blCd = ab().cooldownRemaining(p, ru.botanic.ability.AbilityManager.CD_BLOOM);
         putButton(inv, h, 21, Material.PINK_PETALS, "<#FF7EB6><b>Цветение</b></#FF7EB6> <gray>(Ульта ур. 15)</gray>",
                 List.of(lvl >= 15 ? "<green>Ульта открыта</green>" : "<red>Нужен уровень 15</red>",
-                        "<gray>15 с рост ×3 в радиусе 10 + Регенерация II</gray>",
-                        blCd > 0 ? "<yellow>Перезарядка: " + Util.fmtDuration(blCd) + "</yellow>" : "<green>✔ Готово! (КД 5 минут)</green>",
+                        "<gray>"+setting("bloom.duration-seconds")+" с рост ×3 в радиусе "+setting("bloom.radius")+" + Регенерация II</gray>",
+                        blCd > 0 ? "<yellow>Перезарядка: " + Util.fmtDuration(blCd) + "</yellow>" : "<green>✔ Готово! (КД "+setting("bloom.cooldown-seconds")+" с)</green>",
                         "",
                         "<yellow>» Нажми — Цветение!</yellow>",
                         "<gray>В мире: Shift+ПКМ (без Сферы в руке)</gray>"), true, "cast:bloom");
@@ -734,10 +752,10 @@ public class GUIManager implements Listener {
         long foCd = ab().cooldownRemaining(p, ru.botanic.ability.AbilityManager.CD_FOREST);
         putButton(inv, h, 23, Material.NETHER_STAR, "<gradient:#38F9D7:#FFD700><b>Ульта «Лес»</b></gradient> <gray>(Ур. 20)</gray>",
                 List.of(lvl >= 20 ? "<gold>✔ Аватар Природы</gold>" : "<red>Нужен уровень 20</red>",
-                        "<gray>20 с лозы-щиты (Поглощение), исцеление</gray>",
-                        "<gray>союзников (+2 HP / 2 с) и замедление врагов</gray>",
+                        "<gray>"+setting("forest.duration-seconds")+" с лозы-щиты (Поглощение), исцеление</gray>",
+                        "<gray>союзников (+"+setting("forest.heal-hp")+" HP / "+setting("forest.interval-seconds")+" с) и замедление врагов</gray>",
                         "<aqua>Скорость: ×2 бег • ×5 плавание</aqua>",
-                        foCd > 0 ? "<yellow>Перезарядка: " + Util.fmtDuration(foCd) + "</yellow>" : "<green>✔ Готово! (КД 120 с)</green>",
+                        foCd > 0 ? "<yellow>Перезарядка: " + Util.fmtDuration(foCd) + "</yellow>" : "<green>✔ Готово! (КД "+setting("forest.cooldown-seconds")+" с)</green>",
                         "",
                         "<yellow>» Нажми — запустить «Лес»</yellow>",
                         "<gray>В мире: ПКМ Сферой Природы без Shift</gray>"), true, "cast:forest");
@@ -747,7 +765,7 @@ public class GUIManager implements Listener {
                 List.of(lvl >= 20 ? "<green>Доступна!</green>" : "<red>Нужен уровень 20</red>",
                         "<gray>Shift с Сферой в руке: мгновенный рост</gray>",
                         "<gray>пшеницы и овощей в радиусе 10!</gray>",
-                        scCd > 0 ? "<yellow>Откат: " + String.format(Locale.ROOT, "%.1f", scCd / 1000.0) + " с</yellow>" : "<green>✔ Готова! (Перезарядка: 2 секунды)</green>",
+                        scCd > 0 ? "<yellow>Откат: " + String.format(Locale.ROOT, "%.1f", scCd / 1000.0) + " с</yellow>" : "<green>✔ Готова! (КД "+setting("sphere.cooldown-seconds")+" с)</green>",
                         "",
                         "<yellow>» Нажми — рост через Сферу</yellow>",
                         "<gray>(нужна Сфера в основной руке)</gray>"), true, "cast:sphere");
@@ -758,6 +776,7 @@ public class GUIManager implements Listener {
                         "<gray>сервер не обнуляет время отката.</gray>"), false));
 
         putBack(inv, h, 49, "open:hub");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -854,7 +873,7 @@ public class GUIManager implements Listener {
             Bukkit.getScheduler().runTask(plugin,()->{
                 if(!p.isOnline() || !plugin.getProfiles().get(p).isMage()) return;
                 if(action.startsWith("mage:select:")) plugin.mage().select(p,ru.botanic.mage.Spell.valueOf(action.substring(12)));
-                else if(action.startsWith("mage:recipe:")) mageMenu.recipe(p,action.substring(12));
+                else if(action.startsWith("mage:recipe:")) openMageRecipe(p,action.substring(12));
             });
             return;
         }
@@ -924,10 +943,10 @@ public class GUIManager implements Listener {
         p.sendMessage(Util.mm("<gray>   Ур.4 — ПКМ по грядке подсвечивает зрелое на 5 с.</gray>"));
         p.sendMessage(Util.mm("<gray>   Ур.8 — ПКМ по зрелой культуре собирает и пересаживает.</gray>"));
         p.sendMessage(Util.mm("<yellow>2. Активные клавиши:</yellow>"));
-        p.sendMessage(Util.mm("<gray>   • <green>/rpg cast spirit</green> — Дух Природы (ур. 10, 30 с, КД 2 мин).</gray>"));
-        p.sendMessage(Util.mm("<gray>   • <#FF7EB6>Shift+ПКМ</#FF7EB6> (не с Сферой) — Цветение (ур. 15, КД 5 мин).</gray>"));
-        p.sendMessage(Util.mm("<gray>   • <yellow>Shift</yellow> с <aqua>Сферой Природы</aqua> в руке — рост в 10 блоках (КД 2 с).</gray>"));
-        p.sendMessage(Util.mm("<gray>   • <yellow>ПКМ</yellow> без Shift с <aqua>Сферой</aqua> — ульта «Лес» (ур. 20, 20 с, КД 2 мин).</gray>"));
+        p.sendMessage(Util.mm("<gray>   • <green>/rpg cast spirit</green> — Дух Природы (ур. 10, "+setting("spirit.duration-seconds")+" с, КД "+setting("spirit.cooldown-seconds")+" с).</gray>"));
+        p.sendMessage(Util.mm("<gray>   • <#FF7EB6>Shift+ПКМ</#FF7EB6> (не с Сферой) — Цветение (ур. 15, КД "+setting("bloom.cooldown-seconds")+" с).</gray>"));
+        p.sendMessage(Util.mm("<gray>   • <yellow>Shift</yellow> с <aqua>Сферой Природы</aqua> в руке — рост в "+setting("sphere.radius")+" блоках (КД "+setting("sphere.cooldown-seconds")+" с).</gray>"));
+        p.sendMessage(Util.mm("<gray>   • <yellow>ПКМ</yellow> без Shift с <aqua>Сферой</aqua> — ульта «Лес» (ур. 20, "+setting("forest.duration-seconds")+" с, КД "+setting("forest.cooldown-seconds")+" с).</gray>"));
         p.sendMessage(Util.mm("<gray>     Бонус «Леса»: <aqua>×2 скорость бега</aqua> и <aqua>×5 скорость плавания</aqua>!</gray>"));
         p.sendMessage(Util.mm("<gray>   • Кнопки в /rpg («Активные умения и КД») делают то же самое мышкой!</gray>"));
         p.sendMessage(Util.mm("<yellow>3. Инструменты ×2:</yellow> <gray>мотыга ПКМ — 3×3 и ×2 урожай;</gray>"));

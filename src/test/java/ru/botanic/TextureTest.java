@@ -35,7 +35,7 @@ class TextureTest {
                 assertTrue(image.getColorModel().hasAlpha());
                 assertTrue(sprites.add(id));
             }
-            assertEquals(61,sprites.size());
+            assertEquals(91,sprites.size());
         }
     }
 }

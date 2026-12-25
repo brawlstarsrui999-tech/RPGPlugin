@@ -50,14 +50,9 @@ import java.util.Set;
 import java.util.UUID;
 
 public class NatureMagicAbilities implements Listener {
-    /** L10 Дух Природы: работает 30 секунд, перезарядка 2 минуты (120 с), спокойный шаг работы 1,5 с (был 1 с). */
-    public static final long SPIRIT_DURATION_MS = 30_000L;
-    public static final long SPIRIT_COOLDOWN_MS = 120_000L;
-    public static final long SPIRIT_WORK_INTERVAL_MS = 1_500L;
-
-    /** L20 Ульта «Лес»: длительность 20 с, КД 2 мин (неизменно). */
-    public static final long FOREST_DURATION_MS = 20_000L;
-    public static final long FOREST_COOLDOWN_MS = 120_000L;
+    private double value(String path) { return Math.max(0,plugin.getConfig().getDouble("botanic."+path)); }
+    private long ms(String path) { return Math.round(value(path+"-seconds")*1000); }
+    private int radius(String ability) { return Math.min(32,(int)value(ability+".radius")); }
 
     private static final class SpiritSession {
         final UUID owner;
@@ -213,8 +208,8 @@ public class NatureMagicAbilities implements Listener {
         allay.getPersistentDataContainer().set(plugin.key("spirit"), PersistentDataType.STRING, p.getUniqueId().toString());
 
         long now = System.currentTimeMillis();
-        ab.startCooldown(p, AbilityManager.CD_SPIRIT, SPIRIT_COOLDOWN_MS); // 2 минуты = 120 секунд
-        SpiritSession session = new SpiritSession(p.getUniqueId(), center, allay, now + SPIRIT_DURATION_MS); // 30 секунд
+        ab.startCooldown(p, AbilityManager.CD_SPIRIT, ms("spirit.cooldown")); // 2 минуты = 120 секунд
+        SpiritSession session = new SpiritSession(p.getUniqueId(), center, allay, now + ms("spirit.duration")); // 30 секунд
         session.lastWorkAt = now; // первый рабочий цикл через спокойный шаг после стартовой посадки
         spirits.put(p.getUniqueId(), session);
 
@@ -225,7 +220,7 @@ public class NatureMagicAbilities implements Listener {
         // сразу засевает пустые грядки рядом, чтобы помощь была видна с первой секунды
         spiritPlantAround(center, p.getUniqueId());
         updateBossBars(now);
-        p.sendActionBar(Util.mm("<green>Дух Природы призван на 30 с!</green> <gray>Собирает урожай и сеет в радиусе 5.</gray>"));
+        p.sendActionBar(Util.mm("<green>Дух Природы призван на "+value("spirit.duration-seconds")+" с!</green> <gray>Собирает урожай и сеет в радиусе "+radius("spirit")+".</gray>"));
         return true;
     }
 
@@ -237,9 +232,10 @@ public class NatureMagicAbilities implements Listener {
         World w = center.getWorld();
         ItemStack hoe = new ItemStack(Material.IRON_HOE);
 
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = -5; dz <= 5; dz++) {
-                if (dx * dx + dz * dz > 25) continue;
+        int radius = radius("spirit");
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                if (dx * dx + dz * dz > radius*radius) continue;
                 for (int dy = -4; dy <= 4; dy++) {
                     int bx = cx + dx, by = cy + dy, bz = cz + dz;
                     if (!w.isChunkLoaded(bx >> 4, bz >> 4)) continue;
@@ -267,9 +263,10 @@ public class NatureMagicAbilities implements Listener {
         int cx = center.getBlockX(), cy = center.getBlockY(), cz = center.getBlockZ();
         World w = center.getWorld();
 
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = -5; dz <= 5; dz++) {
-                if (dx * dx + dz * dz > 25) continue;
+        int radius = radius("spirit");
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                if (dx * dx + dz * dz > radius*radius) continue;
                 for (int dy = -4; dy <= 4; dy++) {
                     int bx = cx + dx, by = cy + dy, bz = cz + dz;
                     if (!w.isChunkLoaded(bx >> 4, bz >> 4)) continue;
@@ -460,13 +457,13 @@ public class NatureMagicAbilities implements Listener {
         double maxHp = p.getAttribute(Attribute.MAX_HEALTH) != null
                 ? p.getAttribute(Attribute.MAX_HEALTH).getValue() : p.getMaxHealth();
         double hp = p.getHealth();
-        if (hp <= 0.0 || hp >= maxHp * 0.30) return false;
+        if (hp <= 0.0 || hp >= maxHp * value("shield.health-percent")/100) return false;
         if (ab.isOnCooldown(p, AbilityManager.CD_SHIELD)) return false;
         return activateGreenShield(p);
     }
 
     private boolean activateGreenShield(Player p) {
-        ab.startCooldown(p, AbilityManager.CD_SHIELD, 60_000L); // 60 секунд КД
+        ab.startCooldown(p, AbilityManager.CD_SHIELD, ms("shield.cooldown")); // 60 секунд КД
 
         // Временные лианы кольцом вокруг игрока (только в пустые ячейки, с откатом через 3 с)
         Location center = p.getLocation();
@@ -504,20 +501,20 @@ public class NatureMagicAbilities implements Listener {
                     b.setBlockData(saved.get(i), false);
                 }
             }
-        }, 60L);
+        }, Math.max(1,ms("shield.duration")/50));
 
         // Замедление врагов поблизости на 3 секунды (60 тиков)
         int slowed = 0;
         for (Entity en : w.getNearbyEntities(center, 6.0, 4.0, 6.0)) {
             if (en instanceof Enemy enemy && en.isValid() && !en.isDead()) {
-                enemy.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1, true, true, true), true);
+                enemy.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int)(ms("shield.duration")/50), 1, true, true, true), true);
                 slowed++;
             }
         }
 
         w.spawnParticle(Particle.HAPPY_VILLAGER, center.clone().add(0, 1, 0), 35);
         w.playSound(center, Sound.BLOCK_VINE_PLACE, 1.0f, 1.1f);
-        p.sendActionBar(Util.mm("<green>Зелёный щит сработал!</green> <gray>Лианы на 3 с • Замедлено врагов: " + slowed + "</gray>"));
+        p.sendActionBar(Util.mm("<green>Зелёный щит сработал!</green> <gray>Лианы на "+value("shield.duration-seconds")+" с • Замедлено врагов: " + slowed + "</gray>"));
         return true;
     }
 
@@ -535,18 +532,17 @@ public class NatureMagicAbilities implements Listener {
         }
         long now = System.currentTimeMillis();
         UUID id = p.getUniqueId();
-        ab.startCooldown(p, AbilityManager.CD_BLOOM, 300_000L); // 5 минут = 300 секунд
-        bloomEnd.put(id, now + 15_000L); // 15 секунд действия
+        ab.startCooldown(p, AbilityManager.CD_BLOOM, ms("bloom.cooldown")); // 5 минут = 300 секунд
+        bloomEnd.put(id, now + ms("bloom.duration")); // 15 секунд действия
         bloomCenter.put(id, p.getLocation().clone());
         bloomLastPulse.put(id, 0L); // чтобы первый пульс прошёл сразу
 
         // Регенерация II (amplifier 1) на 15 секунд (300 тиков)
-        p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 300, 1, true, true, true), true);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, (int)(ms("bloom.duration")/50), 1, true, true, true), true);
         p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, p.getLocation().add(0, 1, 0), 80);
         p.getWorld().spawnParticle(Particle.CHERRY_LEAVES, p.getLocation().add(0, 1.5, 0), 60);
         p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 15);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.4f);
-        p.sendMessage(Util.mm("<#FF7EB6><b>✦ УЛЬТА «ЦВЕТЕНИЕ»!</b></#FF7EB6> <gray>На 15 секунд в радиусе 10 блоков рост культур</gray> <#FF7EB6>×3</#FF7EB6><gray>, ты получаешь</gray> <#FF7EB6>Регенерацию II!</#FF7EB6>"));
         pulseBloomGrowth(p);
         updateBossBars(now);
         return true;
@@ -568,7 +564,7 @@ public class NatureMagicAbilities implements Listener {
             if (c == null || !c.getWorld().equals(b.getWorld())) continue;
             double dx = b.getX() + 0.5 - (c.getBlockX() + 0.5);
             double dz = b.getZ() + 0.5 - (c.getBlockZ() + 0.5);
-            if (dx * dx + dz * dz <= 100.0) {
+            if (dx * dx + dz * dz <= Math.pow(radius("bloom"),2)) {
                 best = 200.0;
             }
         }
@@ -582,9 +578,10 @@ public class NatureMagicAbilities implements Listener {
         World w = p.getWorld();
         int cx = c.getBlockX(), cy = c.getBlockY(), cz = c.getBlockZ();
         int affected = 0;
-        for (int dx = -10; dx <= 10; dx++) {
-            for (int dz = -10; dz <= 10; dz++) {
-                if (dx * dx + dz * dz > 100) continue;
+        int radius = radius("bloom");
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                if (dx * dx + dz * dz > radius*radius) continue;
                 for (int dy = -4; dy <= 4; dy++) {
                     int bx = cx + dx, by = cy + dy, bz = cz + dz;
                     if (!w.isChunkLoaded(bx >> 4, bz >> 4)) continue;
@@ -730,8 +727,8 @@ public class NatureMagicAbilities implements Listener {
             return false;
         }
         long now = System.currentTimeMillis();
-        ab.startCooldown(p, AbilityManager.CD_FOREST, FOREST_COOLDOWN_MS); // КД ульты «Лес» — 120 секунд (2 мин)
-        forestEnd.put(p.getUniqueId(), now + FOREST_DURATION_MS); // 20 секунд жизни Леса
+        ab.startCooldown(p, AbilityManager.CD_FOREST, ms("forest.cooldown")); // КД ульты «Лес» — 120 секунд (2 мин)
+        forestEnd.put(p.getUniqueId(), now + ms("forest.duration")); // 20 секунд жизни Леса
         forestLastPulse.put(p.getUniqueId(), now);
         pulseForest(p);
         // Сразу даём бонус скорости (×2 бег по суше или ×5 плавание в воде) на 20 секунд
@@ -739,8 +736,6 @@ public class NatureMagicAbilities implements Listener {
 
         p.getWorld().spawnParticle(Particle.CHERRY_LEAVES, p.getLocation().add(0, 1.5, 0), 100);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_AZALEA_PLACE, 1.0f, 0.8f);
-        p.sendMessage(Util.mm("<gradient:#38F9D7:#FFD700><b>✦ УЛЬТА «ЛЕС» РАСЦВЕТАЕТ НА 20 СЕКУНД!</b></gradient>"));
-        p.sendMessage(Util.mm("<green>Щиты, исцеление союзников и замедление врагов!</green> <aqua>Скорость: ×2 бег • ×5 плавание!</aqua>"));
         updateBossBars(now);
         return true;
     }
@@ -756,16 +751,17 @@ public class NatureMagicAbilities implements Listener {
         Location c = p.getLocation();
         World w = p.getWorld();
         int alliesAffected = 0;
+        int radius=radius("forest");
         for (Player ally : w.getPlayers()) {
-            if (Math.abs(ally.getLocation().getBlockX() - c.getBlockX()) <= 10
-                    && Math.abs(ally.getLocation().getBlockZ() - c.getBlockZ()) <= 10
-                    && Math.abs(ally.getLocation().getBlockY() - c.getBlockY()) <= 10) {
+            if (Math.abs(ally.getLocation().getBlockX() - c.getBlockX()) <= radius
+                    && Math.abs(ally.getLocation().getBlockZ() - c.getBlockZ()) <= radius
+                    && Math.abs(ally.getLocation().getBlockY() - c.getBlockY()) <= radius) {
                 ally.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 80, 1, true, true, true), true);
                 ally.setAbsorptionAmount(Math.max(ally.getAbsorptionAmount(), 8.0));
                 double maxHp = ally.getAttribute(Attribute.MAX_HEALTH) != null
                         ? ally.getAttribute(Attribute.MAX_HEALTH).getValue() : ally.getMaxHealth();
                 if (ally.getHealth() < maxHp) {
-                    double newHp = Math.min(maxHp, ally.getHealth() + 2.0); // +2 HP исцеления!
+                    double newHp = Math.min(maxHp, ally.getHealth() + value("forest.heal-hp")); // +2 HP исцеления!
                     ally.setHealth(newHp);
                     w.spawnParticle(Particle.HEART, ally.getLocation().add(0, 2, 0), 4);
                 }
@@ -773,7 +769,7 @@ public class NatureMagicAbilities implements Listener {
                 alliesAffected++;
             }
         }
-        for (Entity en : w.getNearbyEntities(c, 10.0, 6.0, 10.0)) {
+        for (Entity en : w.getNearbyEntities(c, radius, 6.0, radius)) {
             if (en instanceof Enemy enemy && en.isValid()) {
                 enemy.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 0, true, true, true), true);
             }
@@ -807,7 +803,7 @@ public class NatureMagicAbilities implements Listener {
                     s.entity.getWorld().spawnParticle(Particle.END_ROD, orbit, 1);
                 }
             }
-            if (now - s.lastWorkAt >= SPIRIT_WORK_INTERVAL_MS) {
+            if (now - s.lastWorkAt >= ms("spirit.interval")) {
                 s.lastWorkAt = now;
                 if (s.harvestTurn) {
                     spiritPlantAround(s.center, s.owner);
@@ -835,7 +831,7 @@ public class NatureMagicAbilities implements Listener {
             Player p = Bukkit.getPlayer(id);
             if (p != null && p.isOnline()) {
                 bloomCenter.put(id, p.getLocation().clone());
-                p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 80, 1, true, true, true), true);
+                p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, Math.min(80, (int)((end-now)/50)), 1, true, true, true));
                 Long last = bloomLastPulse.get(id);
                 if (last == null || now - last >= 1000L) {
                     bloomLastPulse.put(id, now);
@@ -862,7 +858,7 @@ public class NatureMagicAbilities implements Listener {
             Player p = Bukkit.getPlayer(id);
             if (p != null && p.isOnline()) {
                 Long last = forestLastPulse.get(id);
-                if (last == null || now - last >= 2000L) {
+                if (last == null || now - last >= ms("forest.interval")) {
                     forestLastPulse.put(id, now);
                     pulseForest(p);
                 }
@@ -957,19 +953,19 @@ public class NatureMagicAbilities implements Listener {
             if (fActive) {
                 long left = Math.max(0L, forestUntil - now);
                 float sec = (float) (left / 1000.0);
-                prog = (float) Math.max(0.02, Math.min(1.0, left / (double) FOREST_DURATION_MS));
+                prog = (float) Math.max(0.02, Math.min(1.0, left / (double) ms("forest.duration")));
                 text = String.format(java.util.Locale.ROOT, "<green>❖ Ульта «Лес» ❖</green> <white>%.1f с • ×2 бег • ×5 плавание</white>", sec);
                 col = BossBar.Color.GREEN;
             } else if (bActive) {
                 long left = Math.max(0L, bloomUntil - now);
                 float sec = (float) (left / 1000.0);
-                prog = (float) Math.max(0.02, Math.min(1.0, left / 15_000.0));
+                prog = (float) Math.max(0.02, Math.min(1.0, left / (double) ms("bloom.duration")));
                 text = String.format(java.util.Locale.ROOT, "<#FF7EB6>✿ Цветение ✿</#FF7EB6> <white>Осталось %.1f с</white> <#FF7EB6>• Рост ×3</#FF7EB6>", sec);
                 col = BossBar.Color.PINK;
             } else {
                 long left = Math.max(0L, spiritUntil - now);
                 float sec = (float) (left / 1000.0);
-                prog = (float) Math.max(0.02, Math.min(1.0, left / (double) SPIRIT_DURATION_MS));
+                prog = (float) Math.max(0.02, Math.min(1.0, left / (double) ms("spirit.duration")));
                 text = String.format(java.util.Locale.ROOT, "<green>✦ Дух Природы ✦</green> <white>Осталось %.1f с</white>", sec);
                 col = BossBar.Color.GREEN;
             }

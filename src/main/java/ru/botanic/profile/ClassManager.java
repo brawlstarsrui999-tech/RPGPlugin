@@ -60,7 +60,6 @@ public class ClassManager {
         plugin.getProfiles().syncClassPdc(p);
         plugin.getRecipes().syncForPlayer(p);
         plugin.getAbilities().refreshModifiers(p);
-        plugin.getProfiles().refreshTabTitle(p);
 
         if (pr.isMage()) {
             p.sendMessage(Util.mm("<gradient:#47E6FF:#FFD585><b>✦ Маг</b></gradient> <white>Открой /rpg, чтобы увидеть рецепты посохов и заклинания."));

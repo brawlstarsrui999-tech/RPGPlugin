@@ -80,4 +80,44 @@ class MageTest {
         assertTrue(plugin.getProfiles().get(player).getCooldownRemaining(Spell.FIREFLY.key())>0);
         assertEquals(750,items.mana(second,MageItems.Staff.WOOD));
     }
+
+    @Test void magicDamageAndCustomCosts() {
+        var rules=plugin.mage().rules();
+        assertEquals(15,rules.damage(Spell.FIREBALL));
+        assertEquals(36,rules.damage(Spell.RIFT));
+        assertEquals(6,rules.damage(Spell.RUNE));
+        assertEquals(30,rules.damage(Spell.RESONANCE));
+        assertEquals(24,rules.fireDamage());
+        plugin.getConfig().set("mage.damage-multiplier",1.5);
+        plugin.getConfig().set("mage.spells.fireball.damage-hp",6);
+        assertEquals(9,rules.damage(Spell.FIREBALL));
+        plugin.getConfig().set("mage.spells.firefly.mana",1);
+        plugin.getConfig().set("mage.spells.firefly.cooldown-seconds",2.5);
+        assertEquals(2500,rules.cooldown(Spell.FIREFLY));
+        assertEquals(1,rules.cost(Spell.FIREFLY));
+    }
+
+    @Test void passiveOnlyWhileHoldingStaffFromLevelTwelve() {
+        plugin.getClasses().chooseClass(player,RpgClass.MAGE);
+        var items=plugin.mage().items();
+        var tier=MageItems.Staff.WOOD;
+        var staff=items.create(tier);
+        items.setMana(staff,tier,680);
+        var inv=player.getInventory();
+        inv.setItemInMainHand(staff);
+        plugin.getXp().setXp(player,35000,"test");
+        server.getScheduler().performTicks(300);
+        assertEquals(680,items.mana(inv.getItemInMainHand(),tier));
+        plugin.getXp().setXp(player,40000,"test");
+        server.getScheduler().performTicks(298);
+        assertEquals(680,items.mana(inv.getItemInMainHand(),tier));
+        server.getScheduler().performTicks(2);
+        assertEquals(730,items.mana(inv.getItemInMainHand(),tier));
+        inv.setHeldItemSlot(1);
+        server.getScheduler().performTicks(300);
+        assertEquals(730,items.mana(inv.getItem(0),tier));
+        inv.setHeldItemSlot(0);
+        server.getScheduler().performTicks(300);
+        assertEquals(750,items.mana(inv.getItemInMainHand(),tier));
+    }
 }

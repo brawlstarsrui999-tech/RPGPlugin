@@ -856,10 +856,11 @@ public class FarmingAbilities implements Listener {
         World w = p.getWorld();
         Set<Material> veggies = EnumSet.of(Material.WHEAT, Material.CARROTS, Material.POTATOES, Material.BEETROOTS);
 
-        for (int dx = -10; dx <= 10; dx++) {
-            for (int dz = -10; dz <= 10; dz++) {
-                for (int dy = -10; dy <= 10; dy++) {
-                    if (dx * dx + dy * dy + dz * dz > 100) continue;
+        int radius=Math.clamp(plugin.getConfig().getInt("botanic.sphere.radius"),0,32);
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                for (int dy = -radius; dy <= radius; dy++) {
+                    if (dx * dx + dy * dy + dz * dz > radius*radius) continue;
                     int wx = cx + dx, wy = cy + dy, wz = cz + dz;
                     if (!w.isChunkLoaded(wx >> 4, wz >> 4)) continue;
                     Block b = w.getBlockAt(wx, wy, wz);
@@ -877,7 +878,7 @@ public class FarmingAbilities implements Listener {
             }
         }
 
-        ab.startCooldown(p, AbilityManager.CD_SPHERE, 2000L);
+        ab.startCooldown(p, AbilityManager.CD_SPHERE, Math.max(0,Math.round(1000*plugin.getConfig().getDouble("botanic.sphere.cooldown-seconds"))));
         w.spawnParticle(Particle.CHERRY_LEAVES, p.getLocation().add(0, 1.2, 0), 30);
         w.spawnParticle(Particle.GLOW, p.getLocation().add(0, 1.2, 0), 15);
         w.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.15f);

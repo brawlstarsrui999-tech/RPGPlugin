@@ -148,7 +148,6 @@ public class ProfileManager implements Listener {
         syncClassPdc(p);
         plugin.getRecipes().syncForPlayer(p);
         plugin.getAbilities().clearPlayerAbilities(p, false);
-        refreshTabTitle(p);
         save(pr);
     }
 
@@ -170,7 +169,6 @@ public class ProfileManager implements Listener {
                 pr.setLastRegenAt(System.currentTimeMillis());
                 plugin.getRecipes().syncForPlayer(p);
                 plugin.getAbilities().refreshModifiers(p);
-                refreshTabTitle(p);
                 if (pr.isBotanic()) {
                     p.sendActionBar(Util.mm("<green>✦ Ты Ботаник, уровень " + pr.getLevel()
                             + "</green> <gray>•</gray> <yellow>/rpg</yellow> <gray>— меню пути</gray>"));
@@ -193,27 +191,8 @@ public class ProfileManager implements Listener {
         Player p = e.getPlayer();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) {
-                refreshTabTitle(p);
                 plugin.getAbilities().refreshModifiers(p);
             }
         }, 5L);
-    }
-
-    public void refreshTabTitle(Player p) {
-        PlayerProfile pr = get(p);
-        if (pr.isBotanic() && pr.getLevel() >= 20
-                && plugin.getConfig().getBoolean("avatar-tab-badge", true)) {
-            net.kyori.adventure.text.Component name = Util.mm("<gradient:#38F9D7:#FFD700>Аватар Природы</gradient> ")
-                    .append(p.displayName().color(null));
-            try {
-                p.playerListName(name);
-            } catch (Throwable ignored) {
-                // playerListName не критичен, если сторонний плагин перехватывает таб
-            }
-        } else {
-            try {
-                p.playerListName(null);
-            } catch (Throwable ignored) {}
-        }
     }
 }

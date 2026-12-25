@@ -400,6 +400,9 @@ public final class ShadowManager implements Listener {
             if (pulse % 4 == 0 && !p.isInvisible() && p.getGameMode() != GameMode.SPECTATOR) fx.aura(p, now);
             if (pulse % 10 == 0) {
                 plugin.getGui().refreshShadow(p);
+                long left = pr.getCooldownRemaining("shadow_slash");
+                if (left > 0 && rank.slash() > 0 && plugin.getConfig().getBoolean("swordsman.slash-hud",true))
+                    p.sendActionBar(Util.mm("<light_purple>✦ " + rank.slashName() + " <gray>• <white>" + ((left+999)/1000) + " с"));
             }
             if (pulse % 2 == 0 && trident.equipped(p, pr))
                 fx.spears(p, charges(pr, now), rank.awake(), now);

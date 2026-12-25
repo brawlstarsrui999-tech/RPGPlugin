@@ -46,7 +46,7 @@ public class RPGPlugin extends JavaPlugin {
         saveDefaultConfig();
 
         var bladeDamage = getConfig().getDoubleList("swordsman.blade-hp");
-        if (bladeDamage.size() == 20 && bladeDamage.getLast() == 11.5) {
+        if (getConfig().getInt("swordsman.balance-version") < 3 && bladeDamage.size() == 20 && bladeDamage.getLast() == 11.5) {
             bladeDamage.set(19, 18.0);
             getConfig().set("swordsman.blade-hp", bladeDamage);
             saveConfig();
@@ -62,6 +62,15 @@ public class RPGPlugin extends JavaPlugin {
             getConfig().set("swordsman.balance-version", 3);
             saveConfig();
         }
+        // Add new keys once without replacing the owner's existing balance tables.
+        var config = getConfig();
+        boolean oldBadge = config.contains("avatar-tab-badge",true);
+        if (oldBadge) config.set("avatar-tab-badge",null);
+        if (oldBadge || config.getDefaults().getKeys(true).stream().anyMatch(k -> !config.contains(k,true))) {
+            config.options().copyDefaults(true);
+            saveConfig();
+        }
+        ru.botanic.model.AbilityCatalog.configure();
         rules = new ShadowRules(getConfig().getConfigurationSection("swordsman"));
         profiles = new ProfileManager(this);
         items = new ItemManager(this);
@@ -125,7 +134,6 @@ public class RPGPlugin extends JavaPlugin {
             abilities.magic().cleanupAllOnDisable();
             for (Player p : Bukkit.getOnlinePlayers()) {
                 abilities.removeAllModifiers(p);
-                try { p.playerListName(null); } catch (Throwable ignored) {}
             }
             profiles.saveAll();
             recipes.unregisterRecipes();

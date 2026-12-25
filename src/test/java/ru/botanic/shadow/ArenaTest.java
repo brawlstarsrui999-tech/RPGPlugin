@@ -106,11 +106,15 @@ class ArenaTest {
     @Test void slashHitsOnceIgnoresWallAndCancelledTargets() {
         var victim = target(0,2,false);
         var second = target(1.2,3,false);
+        for(var t:List.of(victim,second)) {
+            t.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(40);
+            t.setHealth(40);
+        }
         var denied = target(-1,2,true);
         var behind = target(0,5,false);
         slash();
-        assertEquals(10.5, victim.getHealth());
-        assertEquals(10.5, second.getHealth());
+        assertEquals(16.25, victim.getHealth());
+        assertEquals(16.25, second.getHealth());
         assertEquals(20, denied.getHealth());
         assertEquals(0, denied.getVelocity().length());
         assertEquals(20, behind.getHealth());
@@ -133,18 +137,20 @@ class ArenaTest {
         plugin.getConfig().set("swordsman.blade.charge-seconds", 1);
         plugin.getXp().setXp(p, 55_000, "Тест");
         p.getInventory().setItemInMainHand(new ItemStack(Material.IRON_SWORD));
+        main.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(40);
+        main.setHealth(40);
         main.damage(2, p);
-        assertEquals(17.84, main.getHealth(), 1e-6);
+        assertEquals(37.84, main.getHealth(), 1e-6);
         long now = System.currentTimeMillis() + 1100;
         plugin.shadows().tick(now);
         assertTrue(plugin.shadows().bladeStatus(p, now).startsWith("Удар"));
         escaped.teleport(new Location(arena, 3,65,2));
         p.teleport(new Location(arena, 1,65,0,90,0));
         plugin.shadows().tick(now + 2999);
-        assertEquals(17.84, main.getHealth(), 1e-6);
+        assertEquals(37.84, main.getHealth(), 1e-6);
         plugin.shadows().tick(now + 3000);
-        assertEquals(8.84, main.getHealth(), 1e-6);
-        assertEquals(16, main.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
+        assertEquals(15.34, main.getHealth(), 1e-6);
+        assertEquals(36, main.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
         for (var t : List.of(escaped, denied)) {
             assertEquals(20, t.getHealth());
             assertEquals(20, t.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
@@ -204,7 +210,7 @@ class ArenaTest {
             new PlayerInteractEvent(p,Action.RIGHT_CLICK_AIR,tool,null,BlockFace.SELF,EquipmentSlot.HAND).callEvent();
             new io.papermc.paper.event.player.PlayerStopUsingItemEvent(p,tool,ticks).callEvent();
             server.getScheduler().performTicks(1);
-            assertEquals(ticks < 10 ? 20 : 13, target.getHealth());
+            assertEquals(ticks < 10 ? 20 : 2.5, target.getHealth());
         }
     }
 
@@ -229,7 +235,7 @@ class ArenaTest {
             assertFalse(event.shouldConsume());
         }
         assertEquals(1, plugin.shadows().charges(pr,System.currentTimeMillis()));
-        assertEquals(13, close.getHealth());
+        assertEquals(2.5, close.getHealth());
         assertEquals(20, far.getHealth());
     }
 }

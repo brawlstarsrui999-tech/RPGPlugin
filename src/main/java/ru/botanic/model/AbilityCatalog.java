@@ -10,7 +10,13 @@ public final class AbilityCatalog {
     private static final List<AbilityInfo> ALL = new ArrayList<>();
     private static final AbilityInfo[] BY_LEVEL = new AbilityInfo[21];
 
-    static {
+    public static String setting(String key) {
+        double value = ru.botanic.RPGPlugin.inst().getConfig().getDouble("botanic." + key);
+        return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString().replace('.',',');
+    }
+
+    public static void configure() {
+        ALL.clear();
         add(new AbilityInfo(1, "Зелёный палец", "Ботаник (путь 0–5)", Material.WHEAT_SEEDS,
                 "Пассивный навык", false, "Работает автоматически для посевов, посаженных тобой.",
                 List.of("Посаженные тобой культуры", "растут на +5% быстрее."),
@@ -117,17 +123,17 @@ public final class AbilityCatalog {
                         "<red>• Пьют ТОЛЬКО Ботаники 9+ уровня.</red>")));
 
         add(new AbilityInfo(10, "Дух Природы", "Друид ★ (сводка: Biomant 10)", Material.AMETHYST_SHARD,
-                "Призыв • 30 сек • КД 2 мин", true, "/rpg cast spirit или кнопка в /rpg («Активные умения»).",
-                List.of("Призыв духа на 30 с в радиусе 5: сбор и посадка.", "Работает спокойнее • КД 2 мин."),
+                "Призыв • "+setting("spirit.duration-seconds")+" с • КД "+setting("spirit.cooldown-seconds")+" с", true, "/rpg cast spirit или кнопка в /rpg («Активные умения»).",
+                List.of("Призыв духа на "+setting("spirit.duration-seconds")+" с в радиусе "+setting("spirit.radius")+" бл.: сбор и посадка.", "Работает спокойнее • КД "+setting("spirit.cooldown-seconds")+" с."),
                 List.of("<gold>★ Открывает ветку «Друид» (в сводке Biomant 10).</gold>",
                         "<white>• Призывает светящегося Духа Природы</white>",
-                        "<yellow>  длительностью <b>30 секунд</b>.</yellow>",
-                        "<green>• В радиусе 5 блоков от места призыва дух</green>",
+                        "<yellow>  длительностью <b>"+setting("spirit.duration-seconds")+" с</b>.</yellow>",
+                        "<green>• В радиусе "+setting("spirit.radius")+" блоков от места призыва дух</green>",
                         "<green>  автоматически собирает зрелые посевы</green>",
                         "<green>  (сбрасывая дроп рядом) и сажает семена</green>",
                         "<green>  пшеницы на свободные грядки FARMLAND!</green>",
-                        "<gray>• Работает в спокойном темпе: раз в 1,5 сек.</gray>",
-                        "<yellow>• Перезарядка: 2 минуты (120 секунд).</yellow>",
+                        "<gray>• Работает в спокойном темпе: раз в "+setting("spirit.interval-seconds")+" с.</gray>",
+                        "<yellow>• Перезарядка: "+setting("spirit.cooldown-seconds")+" с.</yellow>",
                         "<gray>• Анти-AFK: сбор духом не приносит опыт.</gray>",
                         "",
                         "<gold>✦ Подарок 10 уровня: рецепт «Топор ×2»!</gold>",
@@ -172,28 +178,28 @@ public final class AbilityCatalog {
                         "<gray>и от зельеварения — где угодно.</gray>")));
 
         add(new AbilityInfo(14, "Зелёный щит", "Друид • Охрана жизни", Material.VINE,
-                "Срабатывает автоматически • КД 60 с", false, "Срабатывает само, когда здоровье падает ниже 30%.",
-                List.of("Ниже 30% HP: лианы вокруг и замедление", "врагов на 3 сек. Перезарядка 60 сек."),
-                List.of("<green>• Срабатывает автоматически при HP ниже 30%</green>",
+                "Срабатывает автоматически • КД "+setting("shield.cooldown-seconds")+" с", false, "Срабатывает само, когда здоровье падает ниже "+setting("shield.health-percent")+"%.",
+                List.of("Ниже "+setting("shield.health-percent")+"% HP: лианы вокруг и замедление", "врагов на "+setting("shield.duration-seconds")+" с. Перезарядка "+setting("shield.cooldown-seconds")+" с."),
+                List.of("<green>• Срабатывает автоматически при HP ниже "+setting("shield.health-percent")+"%</green>",
                         "<gray>  от максимального здоровья!</gray>",
-                        "<white>• Вокруг тебя на 3 секунды вырастают</white>",
+                        "<white>• Вокруг тебя на "+setting("shield.duration-seconds")+" с вырастают</white>",
                         "<white>  живые лианы (кольцом, без ущерба блокам).</white>",
                         "<yellow>• Все враждебные мобы поблизости получают</yellow>",
-                        "<yellow>  замедление (Slowness II) на 3 секунды!</yellow>",
-                        "<red>• Перезарядка: 60 секунд.</red>")));
+                        "<yellow>  замедление (Slowness II) на "+setting("shield.duration-seconds")+" с!</yellow>",
+                        "<red>• Перезарядка: "+setting("shield.cooldown-seconds")+" с.</red>")));
 
         add(new AbilityInfo(15, "Цветение", "Биомант ★ (сводка: Avatar 15)", Material.PINK_PETALS,
-                "УЛЬТА ★ • Shift+ПКМ • 15 с • КД 5 мин", true, "Shift+ПКМ (без Сферы Природы), /rpg cast bloom или GUI.",
-                List.of("Ульта на 15 с: рост ×3 в радиусе 10,", "Регенерация II. Открывает «Биомант»."),
+                "УЛЬТА ★ • Shift+ПКМ • "+setting("bloom.duration-seconds")+" с • КД "+setting("bloom.cooldown-seconds")+" с", true, "Shift+ПКМ (без Сферы Природы), /rpg cast bloom или GUI.",
+                List.of("Ульта на "+setting("bloom.duration-seconds")+" с: рост ×3 в радиусе "+setting("bloom.radius")+",", "Регенерация II. Открывает «Биомант»."),
                 List.of("<gold>★ Открывает ветку «Биомант» (сводка: Avatar 15).</gold>",
                         "<#FF7EB6><b>УЛЬТА «ЦВЕТЕНИЕ»</b></#FF7EB6>",
                         "<white>• Применение: <#FF7EB6>Shift+ПКМ</#FF7EB6> (присесть и ПКМ —</white>",
                         "<gray>  кроме Сферы Природы или компоста в руке),</gray>",
                         "<gray>  либо команда /rpg cast bloom, либо кнопка GUI.</gray>",
-                        "<#FF7EB6>• На 15 секунд культуры в радиусе 10 блоков</#FF7EB6>",
+                        "<#FF7EB6>• На "+setting("bloom.duration-seconds")+" с культуры в радиусе "+setting("bloom.radius")+" блоков</#FF7EB6>",
                         "<#FF7EB6>  растут втрое быстрее (×3) и расцветают!</#FF7EB6>",
-                        "<#FF7EB6>• Ты получаешь Регенерацию II на 15 секунд!</#FF7EB6>",
-                        "<red>• Перезарядка: 5 минут (300 секунд).</red>")));
+                        "<#FF7EB6>• Ты получаешь Регенерацию II на "+setting("bloom.duration-seconds")+" с!</#FF7EB6>",
+                        "<red>• Перезарядка: "+setting("bloom.cooldown-seconds")+" с.</red>")));
 
         add(new AbilityInfo(16, "Симбиоз", "Путь к Аватару (16–20)", Material.GLOW_BERRIES,
                 "Пассивная связь + Травяной корм", false, "ПКМ «Травяным кормом» по волку или кошке.",
@@ -246,25 +252,25 @@ public final class AbilityCatalog {
 
         add(new AbilityInfo(20, "Аватар Природы", "Вершина: Аватар Природы ★ (Druid 20)", Material.NETHER_STAR,
                 "Легендарная пассивка + УЛЬТА «Лес»", true, "Постоянная аура; ульта «Лес»: /rpg ult, /rpg cast forest или ПКМ Сферой без Shift.",
-                List.of("Аура 15×15 (+25% рост, +10% дроп), титул.", "Ульта «Лес»: ×2 бег, ×5 плавание (20 с)."),
-                List.of("<gold>★ ВЕРШИНА ПУТИ — титул «Аватар Природы»!</gold>",
+                List.of("Аура 15×15 (+25% рост, +10% дроп).", "Ульта «Лес»: ×2 бег, ×5 плавание ("+setting("forest.duration-seconds")+" с)."),
+                List.of("<gold>★ ВЕРШИНА ПУТИ — «Аватар Природы»!</gold>",
                         "<gray>  (итоговая сводка: Druid 20 — всё вместе и поддержка)</gray>",
                         "<green>• Постоянная аура 15×15 (±7 блоков):</green>",
                         "<yellow>  +25% скорости роста и +10% к дропу урожая!</yellow>",
                         "<#FF7EB6>• Ты и союзники (игроки) в ауре получают</#FF7EB6>",
                         "<#FF7EB6>  Регенерацию I постоянно!</#FF7EB6>",
                         "<green>• УЛЬТА «Лес» (/rpg ult, /rpg cast forest,</green>",
-                        "<green>  ПКМ Сферой без Shift или кнопка GUI): 20 с</green>",
+                        "<green>  ПКМ Сферой без Shift или кнопка GUI): "+setting("forest.duration-seconds")+" с</green>",
                         "<green>  лозы-щиты (Поглощение), лечение союзников</green>",
-                        "<green>  (+2 HP каждые 2 с) и замедление врагов!</green>",
+                        "<green>  ("+setting("forest.heal-hp")+" HP каждые "+setting("forest.interval-seconds")+" с) и замедление врагов!</green>",
                         "<aqua>• На время «Леса» ты получаешь скорость:</aqua>",
                         "<aqua>  <b>×2 бег на суше</b> и <b>×5 плавание в воде</b>!</aqua>",
                         "<gray>• По окончании скорость возвращается.</gray>",
-                        "<red>• Перезарядка ульты: 120 секунд (2 мин).</red>",
+                        "<red>• Перезарядка ульты: "+setting("forest.cooldown-seconds")+" с.</red>",
                         "<aqua>• Сфера Природы в любой руке + Shift+ПКМ:</aqua>",
-                        "<aqua>  пшеница и овощи в радиусе 10 сразу зрелые</aqua>",
-                        "<aqua>  (перезарядка Сферы всего 2 секунды!).</aqua>",
-                        "<aqua>• Ореол частиц и титул «Аватар Природы» в табе!</aqua>")));
+                        "<aqua>  пшеница и овощи в радиусе "+setting("sphere.radius")+" сразу зрелые</aqua>",
+                        "<aqua>  (перезарядка Сферы всего "+setting("sphere.cooldown-seconds")+" с!).</aqua>",
+                        "<aqua>• Ореол частиц Аватара Природы!</aqua>")));
 
         for (AbilityInfo info : ALL) {
             BY_LEVEL[info.getLevel()] = info;

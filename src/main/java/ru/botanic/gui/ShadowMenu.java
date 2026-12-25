@@ -47,16 +47,16 @@ final class ShadowMenu {
         head.editMeta(org.bukkit.inventory.meta.SkullMeta.class, meta -> meta.setOwningPlayer(p));
         inv.setItem(13, head);
         gui.putButton(inv,h,20,Material.ENCHANTED_BOOK,"<light_purple><b>Умения Мечника",List.of("<gray>Разрез, копья и Тьморез","","<white>» Открыть"),"open:abilities");
-        gui.putButton(inv,h,22,Material.AMETHYST_CLUSTER,"<light_purple><b>Ступени пути",List.of("<gray>Уровни и пробуждения","","<white>» Смотреть"),"open:levels");
         inv.setItem(29,Util.item(Material.TRIDENT,"<aqua><b>Проводник теней","<gray>Натяни трезубец и отпусти ПКМ","<gray>Навык открывается на уровне " + rules.spearLevel,
                 "<gray>Крафт • 6 алмазов, три меча", "<gray>Алмаз Алмаз Алмаз",
                 "<gray>Железный меч • Алмазный меч • Незеритовый меч", "<gray>Алмаз Алмаз Алмаз"));
         TwixModels.icon(inv,29,"shadow/trident");
-        gui.putButton(inv,h,31,Material.EXPERIENCE_BOTTLE,"<light_purple><b>Опыт и 20 уровней",List.of("<gray>Награды за бой и урожай","","<white>» Таблица"),"open:xp");
+        gui.putButton(inv,h,22,Material.EXPERIENCE_BOTTLE,"<light_purple><b>Опыт и 20 уровней",List.of("<gray>Награды за бой и урожай","","<white>» Таблица"),"open:xp");
         gui.putButton(inv,h,33,Material.CLOCK,"<gold><b>Активные умения и КД",List.of("<gray>Копья, таймеры и заряд Тьмореза","","<white>» Открыть"),"open:actives");
         inv.setItem(40,Util.item(Material.WRITABLE_BOOK,"<white><b>Памятка Мечника","<gray>Ур. " + rules.integer("dash-level") + " • Крадись и нажми смену рук с мечом для рывка",
                 "<gray>Ур. " + rules.integer("landing-level") + " • С мечом урон от падения ниже на " + n(rules.value("landing-reduction-percent")) + "%"));
         gui.putButton(inv,h,49,Material.GRASS_BLOCK,"<gray>Классы",List.of("<gray>Все классы сервера"),"open:choose");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -67,6 +67,7 @@ final class ShadowMenu {
                 List.of("<gray>Таблица урона и источники опыта"), "open:levels");
         gui.putButton(inv, h, 49, Material.ARROW, "<light_purple>« Назад", List.of(), "open:main");
         draw(p, inv);
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 
@@ -100,6 +101,7 @@ final class ShadowMenu {
                 "<gold>" + xp, "<gray>Обычные удары мечом +" + n(r.sword()) + "%",
                 "<gray>Скорость с мечом в бою +" + n(r.speed()) + "%",
                 "<gray>Действует сильнейший бонус скорости"));
+        TwixModels.icon(inv,13,"shadow/sword");
         long slash = pr.getCooldownRemaining("shadow_slash");
         skill(inv, 29, Material.IRON_SWORD, "slash", r.slashName(), rules.slashLevel, level, r.slash(),
                 slash > 0 ? "Откат • " + Util.fmtDuration(slash) : "Готов",
@@ -183,6 +185,7 @@ final class ShadowMenu {
         }
         inv.setItem(51, Util.item(Material.DRAGON_HEAD, "<gold>Элитные мобы", elites));
         gui.putButton(inv, h, 49, Material.ARROW, "<light_purple>Назад", List.of(), "open:main");
+        MenuIcons.apply(inv,h);
         p.openInventory(inv);
     }
 }

@@ -22,7 +22,7 @@ class RulesTest {
         var merged = new ShadowRules(old.getConfigurationSection("swordsman"));
         assertEquals(12, old.getInt("xp.harvest"));
         assertEquals(7000, merged.reward("ENDER_DRAGON", true));
-        assertEquals(14.5, merged.rank(20).slash());
+        assertEquals(36.25, merged.rank(20).slash());
         assertEquals(84000, merged.millis("slash.cooldown"));
     }
 
@@ -45,9 +45,9 @@ class RulesTest {
             assertEquals(Progression.thresholdOfLevel(i), r.xp());
             assertEquals(i, rules.level(r.xp()));
             if (i > 1) assertEquals(i-1, rules.level(r.xp()-1));
-            assertEquals(i < 5 ? 0 : 7 + (i-5)*.5, r.slash());
-            assertEquals(i < 10 ? 0 : 7 + (i-10)*.5, r.spear());
-            assertEquals(i < 15 ? 0 : i == 20 ? 18 : 9 + (i-15)*.5, r.blade());
+            assertEquals(2.5*(i < 5 ? 0 : 7 + (i-5)*.5), r.slash());
+            assertEquals(2.5*(i < 10 ? 0 : 7 + (i-10)*.5), r.spear());
+            assertEquals(2.5*(i < 15 ? 0 : i == 20 ? 18 : 9 + (i-15)*.5), r.blade());
             assertEquals(i < 10 ? 0 : i < 15 ? 2 : i < 20 ? 3 : 4, r.capacity());
             assertEquals(i < 10 ? 0 : i < 12 ? 22 : i < 18 ? 26 : 30, r.range());
             assertEquals(i < 2 ? 0 : i < 4 ? 2 : i < 8 ? 4 : i < 13 ? 6 : i < 16 ? 8 : 10, r.sword());
