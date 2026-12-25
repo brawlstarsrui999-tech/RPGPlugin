@@ -69,8 +69,8 @@ public class ItemManager implements Listener {
                 lore.add("");
                 lore.add("<gray>Гроза леса и садовый молоток удачи.</gray>");
                 lore.add("");
-                lore.add("<white>✦ <yellow>Древесина ×2:</yellow> при рубке брёвен этим</white>");
-                lore.add("<white>   топором выпадает <gold>в 2 раза больше</gold>!</white>");
+                lore.add("<white>✦ <yellow>Древесина ×2:</yellow> только с деревьев.</white>");
+                lore.add("<gray>   Поставленные брёвна дают обычный дроп.</gray>");
                 lore.add("<white>✦ <green>Рост мгновенный:</green> ПКМ топором по</white>");
                 lore.add("<gray>   саженцу мгновенно выращивает дерево!</gray>");
                 lore.add("<gray>   (расходует 3 прочности; не съедает</gray>");

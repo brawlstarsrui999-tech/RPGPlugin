@@ -41,7 +41,6 @@ import ru.botanic.items.BotanicItemType;
 import ru.botanic.profile.PlayerProfile;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -400,41 +399,6 @@ public class NatureMagicAbilities implements Listener {
             case "AZALEA", "FLOWERING_AZALEA" -> TreeType.AZALEA;
             default -> null;
         };
-    }
-
-    /** Древесина ×2 при добыче брёвен топором ×2. */
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onAxeBreakLogs(org.bukkit.event.block.BlockBreakEvent e) {
-        Player p = e.getPlayer();
-        Block b = e.getBlock();
-        ItemStack hand = p.getInventory().getItemInMainHand();
-        if (plugin.getItems().typeOf(hand) != BotanicItemType.AXE_2 || !plugin.getItems().canUse(p, BotanicItemType.AXE_2)) {
-            return;
-        }
-        boolean isLog;
-        try {
-            isLog = Tag.LOGS.isTagged(b.getType());
-        } catch (Throwable ex) {
-            isLog = b.getType().name().contains("LOG") || b.getType().name().contains("STEM") || b.getType().name().contains("WOOD");
-        }
-        if (!isLog) return;
-
-        // Отменяем ванильный дроп и сами выбрасываем ×2 стеков древесины!
-        e.setDropItems(false);
-        Collection<ItemStack> drops = b.getDrops(hand, p);
-        List<ItemStack> doubled = new ArrayList<>();
-        for (ItemStack s : drops) {
-            if (s == null || s.getAmount() <= 0) continue;
-            ItemStack c1 = s.clone();
-            ItemStack c2 = s.clone();
-            doubled.add(c1);
-            doubled.add(c2);
-        }
-        Location dropLoc = b.getLocation().add(0.5, 0.4, 0.5);
-        for (ItemStack st : doubled) {
-            b.getWorld().dropItemNaturally(dropLoc, st);
-        }
-        // Прочность за сам блок тратит сам ванильный механизм ломания — не дублируем износ вдвойне.
     }
 
     // ==================== L13 СТОЙКОСТЬ К ЯДАМ ====================

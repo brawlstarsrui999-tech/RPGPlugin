@@ -6,6 +6,7 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import ru.botanic.ability.AbilityManager;
+import ru.botanic.ability.NatureAxe;
 import ru.botanic.command.RpgCommand;
 import ru.botanic.gui.GUIManager;
 import ru.botanic.items.ClassItemGuard;
@@ -96,6 +97,7 @@ public class RPGPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(abilities, this);
         Bukkit.getPluginManager().registerEvents(abilities.farm(), this);
         Bukkit.getPluginManager().registerEvents(abilities.magic(), this);
+        Bukkit.getPluginManager().registerEvents(new NatureAxe(this), this);
         Bukkit.getPluginManager().registerEvents(xpManager, this);
         Bukkit.getPluginManager().registerEvents(gui, this);
 
