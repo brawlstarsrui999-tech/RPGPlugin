@@ -31,7 +31,7 @@ public record MageRules(ConfigurationSection config) {
         return switch(spell) {
             case FIREFLY -> "Ночное зрение • "+time;
             case FIREBALL -> "Огненный шар • "+n(damage(spell))+" HP до брони";
-            case BUILD_FLIGHT -> "Полёт • "+time+" • прерывается в бою";
+            case BUILD_FLIGHT -> "Полёт • "+time+" • до удара или получения урона";
             case FEATHER -> "Медленное падение • "+time;
             case MAGNET -> "Притяжение предметов • радиус "+n(radius(spell,level))+" бл.";
             case COMBAT_FLIGHT -> "Левитация • "+time+" и плавный спуск";

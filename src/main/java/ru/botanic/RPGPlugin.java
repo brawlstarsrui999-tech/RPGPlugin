@@ -64,6 +64,10 @@ public class RPGPlugin extends JavaPlugin {
         }
         // Add new keys once without replacing the owner's existing balance tables.
         var config = getConfig();
+        // Migrate only the previous default. Later edits, including 60 s, remain valid.
+        String flightCooldown = "mage.spells.build_flight.cooldown-seconds";
+        if (!config.contains("mage.flight-config-version",true) && config.getDouble(flightCooldown)==60)
+            config.set(flightCooldown,config.getDefaults().getDouble(flightCooldown));
         boolean oldBadge = config.contains("avatar-tab-badge",true);
         if (oldBadge) config.set("avatar-tab-badge",null);
         if (oldBadge || config.getDefaults().getKeys(true).stream().anyMatch(k -> !config.contains(k,true))) {

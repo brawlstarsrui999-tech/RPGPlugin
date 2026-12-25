@@ -353,13 +353,14 @@ public final class MageManager implements Listener {
     }
 
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
-    public void combat(EntityDamageByEntityEvent e) {
-        if(e.getFinalDamage()<=0) return;
+    public void combat(EntityDamageEvent damage) {
+        if(damage.getFinalDamage()<=0) return;
+        if(damage.getEntity() instanceof Player victim) stopFlight(victim);
+        if(!(damage instanceof EntityDamageByEntityEvent e)) return;
         if(e.getEntity().equals(expectedTarget) && e.getDamager().equals(expectedCaster)) spellDamage=e;
         Entity attacker=e.getDamageSource().getCausingEntity();
         if(attacker==null) attacker=e.getDamager();
-        if(attacker instanceof Player p && protection.enemy(p,e.getEntity())) stopFlight(p);
-        if(e.getEntity() instanceof Player p && protection.enemy(p,attacker)) stopFlight(p);
+        if(attacker instanceof Player p && e.getEntity() instanceof LivingEntity) stopFlight(p);
     }
     private void stopFlight(Player p) {
         State state=states.get(p.getUniqueId());

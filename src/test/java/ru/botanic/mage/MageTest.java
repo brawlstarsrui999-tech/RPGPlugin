@@ -1,6 +1,9 @@
 package ru.botanic.mage;
 
 import org.bukkit.Material;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
@@ -119,5 +122,43 @@ class MageTest {
         inv.setHeldItemSlot(0);
         server.getScheduler().performTicks(300);
         assertEquals(750,items.mana(inv.getItemInMainHand(),tier));
+    }
+
+    private void fly(Spell mode) {
+        plugin.getClasses().chooseClass(player,RpgClass.MAGE);
+        plugin.getXp().setXp(player,30000,"test");
+        plugin.getProfiles().get(player).setSelectedSpell(mode);
+        player.getInventory().setItemInMainHand(plugin.mage().items().create(MageItems.Staff.WOOD));
+        assertTrue(plugin.mage().cast(player));
+    }
+
+    @Test @SuppressWarnings("removal") void environmentStopsBuildingOnlyOnActualDamage() {
+        fly(Spell.BUILD_FLIGHT);
+        var fire = new EntityDamageEvent(player,EntityDamageEvent.DamageCause.FIRE,2);
+        fire.setCancelled(true);
+        fire.callEvent();
+        assertTrue(player.isFlying());
+        fire.setCancelled(false);
+        fire.callEvent();
+        assertFalse(player.isFlying());
+        assertFalse(player.getAllowFlight());
+        long left=plugin.getProfiles().get(player).getCooldownRemaining(Spell.BUILD_FLIGHT.key());
+        assertTrue(left>149000 && left<=150000);
+    }
+
+    @Test @SuppressWarnings("removal") void hittingAnotherPlayerEndsBuilding() {
+        fly(Spell.BUILD_FLIGHT);
+        new EntityDamageByEntityEvent(player,server.addPlayer(),EntityDamageEvent.DamageCause.ENTITY_ATTACK,2).callEvent();
+        assertFalse(player.isFlying());
+        assertFalse(player.getAllowFlight());
+    }
+
+    @Test @SuppressWarnings("removal") void combatFlightSurvivesBothHits() {
+        fly(Spell.COMBAT_FLIGHT);
+        var other=server.addPlayer();
+        new EntityDamageByEntityEvent(player,other,EntityDamageEvent.DamageCause.ENTITY_ATTACK,2).callEvent();
+        new EntityDamageByEntityEvent(other,player,EntityDamageEvent.DamageCause.ENTITY_ATTACK,2).callEvent();
+        assertTrue(player.hasPotionEffect(PotionEffectType.LEVITATION));
+        assertEquals(0,plugin.getProfiles().get(player).getCooldownRemaining(Spell.BUILD_FLIGHT.key()));
     }
 }

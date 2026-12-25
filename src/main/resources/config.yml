@@ -115,6 +115,7 @@ swordsman:
       PIGLIN_BRUTE: 50
 
 mage:
+  flight-config-version: 1
   vanilla-xp-multiplier: 5
   # Умножает базовые значения damage-hp и fire-damage-hp один раз.
   damage-multiplier: 3.0
@@ -125,7 +126,7 @@ mage:
   spells:
     firefly: {mana: 75, cooldown-seconds: 30, duration-seconds: 60, bonus-seconds: 1}
     fireball: {mana: 250, cooldown-seconds: 15, damage-hp: 5, range: 28, bonus-range: 0.5}
-    build_flight: {mana: 300, cooldown-seconds: 60, duration-seconds: 300, bonus-seconds: 1}
+    build_flight: {mana: 300, cooldown-seconds: 150, duration-seconds: 300, bonus-seconds: 1}
     feather: {mana: 150, cooldown-seconds: 40, duration-seconds: 20, bonus-seconds: 0.25}
     magnet: {mana: 125, cooldown-seconds: 30, radius: 8, bonus-radius: 0.1, duration-seconds: 2, strength: 0.44}
     combat_flight: {mana: 450, cooldown-seconds: 30, duration-seconds: 15, bonus-seconds: 0.2, descent-seconds: 8}
