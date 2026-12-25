@@ -214,12 +214,12 @@ public class RpgHarness extends JavaPlugin implements CommandExecutor {
         });
 
         // ==================== КЛАССЫ И ВЫБОР ====================
-        add("choose Mage & Warrior blocked", 5, () -> {
+        add("choose Mage & Warrior alias", 5, () -> {
             boolean mage = rpg.getClasses().chooseClass(p, RpgClass.MAGE);
             boolean alias = RpgClass.byId("Воин") == RpgClass.SWORDSMAN;
             PlayerProfile pr = rpg.getProfiles().get(p);
-            ok(!mage && alias && pr.getClassId() == null,
-                    "class: Маг закрыт, Воин соответствует Мечнику");
+            ok(mage && alias && pr.isMage(), "class: Маг доступен, Воин соответствует Мечнику");
+            rpg.getProfiles().resetProfile(p);
         });
 
         add("GUI choose screen & clicks", 10, () -> {
@@ -227,8 +227,10 @@ public class RpgHarness extends JavaPlugin implements CommandExecutor {
             ok("choose".equals(holderScreen(p)), "gui: экран выбора класса открывается");
 
             InventoryClickEvent clickMage = clickAt(20);
-            ok(clickMage.isCancelled() && rpg.getProfiles().get(p).getClassId() == null,
-                    "gui: клик по Магу (слот 20) отменён, класс не выбран");
+            ok(clickMage.isCancelled() && rpg.getProfiles().get(p).isMage(),
+                    "gui: слот 20 выбирает Мага");
+            rpg.getProfiles().resetProfile(p);
+            rpg.getGui().openChoose(p);
 
             InventoryClickEvent clickWar = clickAt(24);
             ok(clickWar.isCancelled() && rpg.getProfiles().get(p).isSwordsman(),

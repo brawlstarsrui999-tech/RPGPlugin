@@ -118,6 +118,13 @@ public class XPManager implements Listener {
                 plugin.shadows().levelChanged(p, oldLvl);
                 plugin.getProfiles().save(pr);
             }
+        } else if (pr.isMage()) {
+            if(newLvl > oldLvl) {
+                p.sendMessage(Util.mm("<aqua>✦ Маг <gold>• Уровень " + newLvl + " <gray>• /rpg"));
+                for(var spell:ru.botanic.mage.Spell.values()) if(spell.level>oldLvl && spell.level<=newLvl)
+                    p.sendMessage(Util.mm("<gold>✧ Открыто заклинание <white>"+spell.title));
+                plugin.getProfiles().save(pr);
+            }
         } else if (newLvl > oldLvl) {
             handleLevelUp(p, pr, oldLvl, newLvl, reason);
         }
@@ -128,6 +135,10 @@ public class XPManager implements Listener {
         PlayerProfile pr = plugin.getProfiles().get(p);
         int old = pr.getLevel();
         pr.setXp(Math.max(0L, newXp));
+        if(pr.isMage() && pr.getLevel()<old) {
+            plugin.mage().clear(p);
+            if(pr.getSelectedSpell().level>pr.getLevel()) pr.setSelectedSpell(ru.botanic.mage.Spell.FIREFLY);
+        }
         if (pr.isSwordsman()) {
             pr.shadow().clearRemainder();
             plugin.shadows().levelChanged(p, old);

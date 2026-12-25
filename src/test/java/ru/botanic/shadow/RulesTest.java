@@ -55,6 +55,19 @@ class RulesTest {
         }
     }
 
+    @Test void awakenedBladeHasItsOwnAreaAndTiming() {
+        var normal=rules.rank(19);
+        var awakened=rules.rank(20);
+        assertEquals(2.5,rules.value(rules.bladeKey(normal,"width")));
+        assertEquals(4.5,rules.value(rules.bladeKey(normal,"length")));
+        assertEquals(3000,rules.millis(rules.bladeKey(normal,"delay")));
+        assertEquals(84000,rules.millis(rules.bladeKey(normal,"charge")));
+        assertEquals(5,rules.value(rules.bladeKey(awakened,"width")));
+        assertEquals(3,rules.value(rules.bladeKey(awakened,"length")));
+        assertEquals(1500,rules.millis(rules.bladeKey(awakened,"delay")));
+        assertEquals(40000,rules.millis(rules.bladeKey(awakened,"charge")));
+    }
+
     @Test void awakeningChangesAllNames() {
         assertFalse(rules.rank(19).awake());
         var r = rules.rank(20);

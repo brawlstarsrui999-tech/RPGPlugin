@@ -13,7 +13,7 @@ public enum RpgClass {
     SWORDSMAN("SWORDSMAN", "Мечник", "Swordsman", "Ближний бой • Магия теней",
             true, Material.NETHERITE_SWORD, "#BF86FF"),
     MAGE("MAGE", "Маг", "Mage", "Стихии • Заклинания • Дальний бой",
-            false, Material.AMETHYST_SHARD, "#B784FF");
+            true, Material.AMETHYST_SHARD, "#B784FF");
 
     private final String id;
     private final String displayName;

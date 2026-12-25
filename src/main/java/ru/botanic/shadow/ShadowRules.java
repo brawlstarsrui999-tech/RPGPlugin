@@ -76,6 +76,10 @@ public final class ShadowRules {
         throw new IllegalArgumentException("Нет уровня открытия навыка");
     }
 
+    public String bladeKey(Rank rank, String parameter) {
+        return (rank.awake() ? "blade.awakened." : "blade.") + parameter;
+    }
+
     public Rank rank(int level) { return ranks[level - 1]; }
     public int level(long xp) {
         int i = 1;

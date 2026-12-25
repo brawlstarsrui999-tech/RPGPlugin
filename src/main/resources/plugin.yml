@@ -4,7 +4,7 @@ main: ru.botanic.RPGPlugin
 api-version: '1.21'
 softdepend: [ClanPlugin, WorldGuard]
 author: Botanic Team
-description: Ботаник и Мечник для Paper 1.21.11 — 20 уровней, умения, классовые предметы и красивые GUI.
+description: Ботаник, Мечник и Маг для Paper 1.21.11 — 20 уровней, умения, классовые предметы и красивые GUI.
 
 commands:
   rpg:

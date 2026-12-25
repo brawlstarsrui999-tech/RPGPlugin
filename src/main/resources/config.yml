@@ -3,7 +3,7 @@
 # ==========================================================
 #  Один игрок = один выбранный класс.
 #  Активны Ботаник и Мечник.
-#  Маг показан в меню как «Скоро».
+#  Три класса с накопительным опытом.
 
 xp:
   harvest: 10            # +10 XP за сбор зрелой культуры (только maxAge!)
@@ -74,6 +74,11 @@ swordsman:
     break-blocks: false
     allowed-blocks: [DIRT, SAND, GRAVEL]
   blade:
+    awakened:
+      width: 5
+      length: 3
+      delay-seconds: 1.5
+      charge-seconds: 40
     charge-seconds: 84
     idle-seconds: 15
     detect: 6
@@ -101,3 +106,6 @@ swordsman:
       WARDEN: 400
       RAVAGER: 75
       PIGLIN_BRUTE: 50
+
+mage:
+  vanilla-xp-multiplier: 5

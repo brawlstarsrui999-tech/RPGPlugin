@@ -65,6 +65,8 @@ public class ProfileManager implements Listener {
             YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
             PlayerProfile p = new PlayerProfile(uuid, y.getString("name", uuid.toString()), plugin.rules());
             p.shadow().load(y);
+            try { p.setSelectedSpell(ru.botanic.mage.Spell.valueOf(y.getString("mage-spell","FIREFLY"))); }
+            catch(IllegalArgumentException ignored) { }
             p.setClassId(y.getString("class", null));
             p.setXp(y.getLong("xp", 0L));
             p.setWelcomeKitGiven(y.getBoolean("welcome-kit-given", false));
@@ -90,6 +92,7 @@ public class ProfileManager implements Listener {
         if (pr == null) return;
         YamlConfiguration y = new YamlConfiguration();
         pr.shadow().save(y);
+        if(pr.isMage()) y.set("mage-spell",pr.getSelectedSpell().name());
         y.set("name", pr.getName());
         y.set("class", pr.getClassId());
         y.set("xp", pr.getXp());
@@ -135,6 +138,8 @@ public class ProfileManager implements Listener {
     public void resetProfile(Player p) {
         PlayerProfile pr = get(p);
         plugin.shadows().clear(p);
+        plugin.mage().clear(p);
+        pr.setSelectedSpell(ru.botanic.mage.Spell.FIREFLY);
         pr.shadow().clearRemainder();
         pr.setClassId(null);
         pr.setXp(0L);

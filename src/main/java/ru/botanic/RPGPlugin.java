@@ -33,6 +33,8 @@ public class RPGPlugin extends JavaPlugin {
     private GUIManager gui;
     private ShadowManager shadows;
     private ShadowRules rules;
+    private ru.botanic.mage.MageManager mage;
+    public ru.botanic.mage.MageManager mage() { return mage; }
     public ShadowManager shadows() { return shadows; }
     public ShadowRules rules() { return rules; }
 
@@ -70,6 +72,7 @@ public class RPGPlugin extends JavaPlugin {
         xpManager = new XPManager(this);
         gui = new GUIManager(this);
         shadows = new ShadowManager(this);
+        mage = new ru.botanic.mage.MageManager(this);
 
         abilities.farm().loadCropsData();
 
@@ -84,6 +87,7 @@ public class RPGPlugin extends JavaPlugin {
         Bukkit.getPluginManager().registerEvents(gui, this);
 
         shadows.enable();
+        mage.enable();
         recipes.registerRecipes();
 
         PluginCommand cmd = getCommand("rpg");
@@ -104,7 +108,7 @@ public class RPGPlugin extends JavaPlugin {
 
         getLogger().info("=========================================");
         getLogger().info(" RPGPlugin v" + getPluginMeta().getVersion() + " включён (Minecraft 1.21.11)!");
-        getLogger().info(" Доступны Ботаник и Мечник (20 уровней). Маг — Скоро.");
+        getLogger().info(" Доступны Ботаник, Мечник и Маг (20 уровней).");
         getLogger().info("=========================================");
     }
 
@@ -113,6 +117,7 @@ public class RPGPlugin extends JavaPlugin {
         try {
             Bukkit.getScheduler().cancelTasks(this);
             shadows.disable();
+            mage.disable();
             abilities.farm().saveCropsData();
             abilities.magic().cleanupAllOnDisable();
             for (Player p : Bukkit.getOnlinePlayers()) {

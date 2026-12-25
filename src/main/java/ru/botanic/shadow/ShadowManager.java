@@ -349,7 +349,7 @@ public final class ShadowManager implements Listener {
     private void blade(Player p, Rank rank, Combat c, long now) {
         long idle = rules.millis("blade.idle");
         if (c.zone == null) {
-            if (c.elapsed(now, idle) < rules.millis("blade.charge")) return;
+            if (c.elapsed(now, idle) < rules.millis(rules.bladeKey(rank, "charge"))) return;
             var ray = trace(p, rules.value("blade.detect"));
             if (ray == null || ray.getHitEntity() == null) {
                 fx.ready(p, rank.awake(), now);
@@ -358,8 +358,8 @@ public final class ShadowManager implements Listener {
             Location feet = p.getLocation(); feet.setPitch(0);
             double h = rules.value("blade.height");
             c.zone = new Zone(feet.toVector().add(new Vector(0, h/2, 0)), feet.getDirection(),
-                    rules.value("blade.offset"), rules.value("blade.length"), rules.value("blade.width"), h);
-            c.strikeAt = now + rules.millis("blade.delay");
+                    rules.value("blade.offset"), rules.value(rules.bladeKey(rank, "length")), rules.value(rules.bladeKey(rank, "width")), h);
+            c.strikeAt = now + rules.millis(rules.bladeKey(rank, "delay"));
         }
         if (now < c.strikeAt) {
             fx.warning(p, c.zone);
@@ -423,7 +423,8 @@ public final class ShadowManager implements Listener {
         Combat c = fights.get(p.getUniqueId());
         if (c != null && c.zone != null) return "Удар через " + Util.fmtDuration(c.strikeAt - now);
         long elapsed = c == null ? 0 : c.elapsed(now, rules.millis("blade.idle"));
-        long charge = rules.millis("blade.charge");
+        Rank rank = rules.rank(profile(p).getLevel());
+        long charge = rules.millis(rules.bladeKey(rank, "charge"));
         return elapsed >= charge ? "Готов к удару" : "Бой • " + elapsed/1000 + " / " + charge/1000 + " с";
     }
 }

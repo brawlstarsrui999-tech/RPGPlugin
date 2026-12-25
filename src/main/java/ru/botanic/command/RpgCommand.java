@@ -123,7 +123,7 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
         switch (sub) {
             case "choose" -> {
                 RpgClass cls = args.length > 3 ? RpgClass.byId(args[3]) : RpgClass.BOTANIC;
-                if (cls == null || !cls.isEnabled()) { sender.sendMessage("Доступны botanic и swordsman."); return; }
+                if (cls == null || !cls.isEnabled()) { sender.sendMessage("Доступны botanic, swordsman и mage."); return; }
                 boolean ok = plugin.getClasses().chooseClass(target, cls);
                 sender.sendMessage(ok ? "✔ Игроку " + target.getName() + " выбран класс " + cls.getDisplayName() + "."
                         : "✘ Игрок " + target.getName() + " уже имеет класс (" + plugin.getProfiles().get(target).getClassId() + ").");
@@ -234,7 +234,7 @@ public class RpgCommand implements CommandExecutor, TabCompleter {
                 return out;
             }
             if (args.length == 4) {
-                if (sub.equals("choose")) return List.of("botanic", "swordsman");
+                if (sub.equals("choose")) return List.of("botanic", "swordsman", "mage");
                 if (sub.equals("give")) {
                     for (BotanicItemType t : BotanicItemType.values()) {
                         if (t.getId().startsWith(firstLower(args[3]))) out.add(t.getId());

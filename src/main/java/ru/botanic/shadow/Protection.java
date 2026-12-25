@@ -16,7 +16,7 @@ import java.lang.reflect.Method;
 import java.util.UUID;
 
 /** Необязательные зависимости не входят в JAR. При ошибке интеграции запрещаем действие. */
-final class Protection {
+public final class Protection {
     private final RPGPlugin plugin;
     private final Plugin clan = Bukkit.getPluginManager().getPlugin("ClanPlugin");
     private final Plugin guard = Bukkit.getPluginManager().getPlugin("WorldGuard");
@@ -24,7 +24,7 @@ final class Protection {
     private Method byPlayer;
     private boolean warned;
 
-    Protection(RPGPlugin plugin) {
+    public Protection(RPGPlugin plugin) {
         this.plugin = plugin;
         if (clan != null) {
             try {
@@ -64,7 +64,7 @@ final class Protection {
                 && !sameClan(a, b);
     }
 
-    boolean enemy(Player p, Entity target) {
+    public boolean enemy(Player p, Entity target) {
         if (!(target instanceof LivingEntity t) || t.isDead() || !t.isValid() || t.isInvulnerable()
                 || p.equals(t) || !p.canSee(t)) return false;
         if (t instanceof Player other)
@@ -77,7 +77,7 @@ final class Protection {
     }
 
     // Даже владелец региона / администратор не должен разрушать его копьями.
-    private boolean outsideRegions(Location at) {
+    public boolean outsideRegions(Location at) {
         if (guard == null) return true;
         if (!guard.isEnabled()) return false;
         try {

@@ -32,7 +32,6 @@ public class ClassManager {
 
     /**
      * Попытка выбора класса. Игрок может выбрать ровно ОДИН класс один раз.
-     * MAGE заблокирован (статус «Скоро»).
      */
     public boolean chooseClass(Player p, RpgClass cls) {
         if (p == null || cls == null) return false;
@@ -63,6 +62,12 @@ public class ClassManager {
         plugin.getAbilities().refreshModifiers(p);
         plugin.getProfiles().refreshTabTitle(p);
 
+        if (pr.isMage()) {
+            p.sendMessage(Util.mm("<gradient:#47E6FF:#FFD585><b>✦ Маг</b></gradient> <white>Открой /rpg, чтобы увидеть рецепты посохов и заклинания."));
+            p.playSound(p.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,1,1.25f);
+            plugin.getProfiles().save(pr);
+            return true;
+        }
         if (pr.isSwordsman()) {
             plugin.shadows().levelChanged(p, 0);
             plugin.getProfiles().save(pr);

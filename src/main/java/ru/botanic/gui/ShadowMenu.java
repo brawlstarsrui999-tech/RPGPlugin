@@ -116,9 +116,9 @@ final class ShadowMenu {
                 interval > 0 ? "Откат • " + Util.fmtDuration(interval) : "Основная рука");
         skill(inv, 33, Material.AMETHYST_SHARD, r.bladeName(), rules.bladeLevel, level, r.blade(),
                 plugin.shadows().bladeStatus(p, now),
-                "Зарядка в бою • " + seconds("blade.charge") + " • Сброс через " + seconds("blade.idle") + " тишины",
+                "Зарядка в бою • " + seconds(rules.bladeKey(r, "charge")) + " • Сброс через " + seconds("blade.idle") + " тишины",
                 "Наведи взгляд на врага в " + n(rules.value("blade.detect")) + " блоках",
-                "Ромб • Удар через " + seconds("blade.delay") + " по зоне " + n(rules.value("blade.width")) + "×" + n(rules.value("blade.length")),
+                "Ромб • Удар через " + seconds(rules.bladeKey(r, "delay")) + " по зоне " + n(rules.value(rules.bladeKey(r, "width"))) + "×" + n(rules.value(rules.bladeKey(r, "length"))),
                 "Игроку −" + n(rules.value("blade.soul-hp")) + " макс. HP на " + seconds("blade.soul"),
                 "Ур. " + rules.integer("blade.step-level") + " • Скорость +" + n(rules.value("boost-percent")) + "% на " + seconds("blade.step"));
     }

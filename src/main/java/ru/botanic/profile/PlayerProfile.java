@@ -18,6 +18,11 @@ public class PlayerProfile {
     private final ShadowData shadow = new ShadowData();
     private final ShadowRules rules;
     public ShadowData shadow() { return shadow; }
+    public boolean isMage() { return "MAGE".equals(classId); }
+    private ru.botanic.mage.Spell selectedSpell = ru.botanic.mage.Spell.FIREFLY;
+    public ru.botanic.mage.Spell getSelectedSpell() { return selectedSpell; }
+    public void setSelectedSpell(ru.botanic.mage.Spell spell) { selectedSpell = spell; }
+
     public boolean isSwordsman() { return "SWORDSMAN".equals(classId); }
     private final Map<String, Long> cooldowns = new HashMap<>();
     private final Set<String> claimedGifts = new HashSet<>();

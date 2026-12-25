@@ -38,15 +38,22 @@ public class GUIManager implements Listener {
 
     private final RPGPlugin plugin;
     private final ShadowMenu shadowMenu;
+    private final MageMenu mageMenu;
 
     public GUIManager(RPGPlugin plugin) {
         this.plugin = plugin;
         this.shadowMenu = new ShadowMenu(plugin, this);
+        this.mageMenu = new MageMenu(plugin,this);
     }
 
     public void refreshShadow(Player p) { shadowMenu.refresh(p); }
 
+    public void openMageSpells(Player p) {
+        if(plugin.getProfiles().get(p).isMage()) mageMenu.spells(p);
+    }
+
     public void openMain(Player p) {
+        if(plugin.getProfiles().get(p).isMage()) { mageMenu.hub(p); return; }
         if (plugin.getProfiles().get(p).isSwordsman()) shadowMenu.open(p);
         else if (plugin.getProfiles().get(p).isBotanic()) openHub(p);
         else openChoose(p);
@@ -64,11 +71,7 @@ public class GUIManager implements Listener {
                         "",
                         "<green>✔ Ботаник</green> <gray>— уже открыт и доступен!</gray>",
                         "<light_purple>✔ Мечник</light_purple> <gray>— доступен!</gray>",
-                        "<light_purple>✦ Маг</light_purple> <gray>— в разработке, появится скоро.</gray>",
-                        "",
-                        "<gray>Новые классы появятся в будущих обновлениях,</gray>",
-                        "<gray>а сейчас полностью работают все 20 уровней</gray>",
-                        "<gray>и 20 умений Ботаника.</gray>"), true);
+                        "<aqua>✔ Маг</aqua> <gray>— посохи, мана и заклинания</gray>"), true);
         inv.setItem(13, info);
 
         PlayerProfile pr = plugin.getProfiles().get(p);
@@ -133,15 +136,12 @@ public class GUIManager implements Listener {
         }
         if (cls == RpgClass.MAGE) {
             return Util.item(cls.getIcon(),
-                    "<gradient:#B784FF:#E0B0FF><b>Маг</b></gradient> <light_purple>[Mage]</light_purple>",
-                    List.of("<gray>" + cls.getTagline() + "</gray>",
-                            "",
-                        "<light_purple>✦ Магия стихий и заклинания</light_purple>",
-                            "<gray>✦ Дальний бой и философские свитки</gray>",
-                            "",
-                            "<yellow><b>✦ СКОРО!</b></yellow>",
-                            "<gray>Этот класс добавят позже.</gray>",
-                            "<gray>Сейчас выбирать нельзя.</gray>"), false);
+                    "<gradient:#47E6FF:#FFD585><b>Маг</b></gradient> <aqua>[Mage]</aqua>",
+                    List.of("<gray>" + cls.getTagline() + "</gray>", "",
+                            "<aqua>✦ Пять посохов и Печь маны",
+                            "<light_purple>✦ Фаербол, полёт и разлом пространства",
+                            "<gold>✦ Вершина • Волна резонанса", "",
+                            pr.getClassId()==null?"<yellow>» Нажми, чтобы стать Магом":"<gray>Класс уже выбран"), true);
         }
         throw new IllegalArgumentException(cls.name());
     }
@@ -149,6 +149,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 2: ХАБ БОТАНИКА ====================
 
     public void openHub(Player p) {
+        if(plugin.getProfiles().get(p).isMage()) { mageMenu.hub(p); return; }
         if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.open(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("hub", null);
         Inventory inv = createBase(h, "<green><b>Меню Ботаника</b></green> <gray>❖ Твоя Природа</gray>", false);
@@ -223,6 +224,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 3: 20 УМЕНИЙ ====================
 
     public void openAbilities(Player p) {
+        if(plugin.getProfiles().get(p).isMage()) { mageMenu.spells(p); return; }
         if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.skills(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("abilities", null);
         Inventory inv = createBase(h, "<gradient:#7CFC00:#38F9D7><b>Ботаник</b></gradient> <gray>❖</gray> <yellow><b>Все умения (20)</b></yellow>", true);
@@ -314,6 +316,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 4: ВЕТКИ ====================
 
     public void openBranches(Player p) {
+        if(plugin.getProfiles().get(p).isMage()) { mageMenu.levels(p); return; }
         if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.levels(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("branches", null);
         Inventory inv = createBase(h, "<gradient:#B5FF70:#38F9D7><b>Ветки пути Ботаника</b></gradient>", false);
@@ -410,6 +413,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 5: РЕЦЕПТЫ ====================
 
     public void openRecipes(Player p) {
+        if(plugin.getProfiles().get(p).isMage()) { mageMenu.recipes(p); return; }
         if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.open(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("recipes", null);
         Inventory inv = createBase(h, "<yellow><b>Рецепты Ботаника</b></yellow> <gray>❖ Только для класса</gray>", true);
@@ -522,6 +526,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 6: ВИТРИНА ПРЕДМЕТОВ ====================
 
     public void openItems(Player p) {
+        if(plugin.getProfiles().get(p).isMage()) { mageMenu.recipes(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("items", null);
         Inventory inv = createBase(h, "<gradient:#38F9D7:#7CFC00><b>Классовые предметы</b></gradient>", true);
 
@@ -555,6 +560,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 7: ОПЫТ И ТАБЛИЦА УРОВНЕЙ ====================
 
     public void openXp(Player p) {
+        if(plugin.getProfiles().get(p).isMage()) { mageMenu.levels(p); return; }
         if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.levels(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("xp", null);
         Inventory inv = createBase(h, "<gradient:#B784FF:#7CFC00><b>Опыт Ботаника</b></gradient> <gray>и источники</gray>", false);
@@ -644,6 +650,7 @@ public class GUIManager implements Listener {
     }
 
     public void openLevels(Player p) {
+        if(plugin.getProfiles().get(p).isMage()) { mageMenu.levels(p); return; }
         if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.levels(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("levels", null);
         Inventory inv = createBase(h, "<gradient:#7CFC00:#38F9D7><b>Таблица порогов уровней</b></gradient> <gray>(накопленный XP)</gray>", true);
@@ -692,6 +699,7 @@ public class GUIManager implements Listener {
     // ==================== ЭКРАН 8: АКТИВНЫЕ УМЕНИЯ И КД ====================
 
     public void openActives(Player p) {
+        if(plugin.getProfiles().get(p).isMage()) { mageMenu.spells(p); return; }
         if (plugin.getProfiles().get(p).isSwordsman()) { shadowMenu.skills(p); return; }
         BotanicGuiHolder h = new BotanicGuiHolder("actives", null);
         Inventory inv = createBase(h, "<gradient:#FFD700:#7CFC00><b>Активные умения</b></gradient> <gray>и перезарядки</gray>", true);
@@ -826,6 +834,14 @@ public class GUIManager implements Listener {
     }
 
     private void executeAction(Player p, String action, org.bukkit.inventory.InventoryView view) {
+        if(action.startsWith("mage:") && plugin.getProfiles().get(p).isMage()) {
+            Bukkit.getScheduler().runTask(plugin,()->{
+                if(!p.isOnline() || !plugin.getProfiles().get(p).isMage()) return;
+                if(action.startsWith("mage:select:")) plugin.mage().select(p,ru.botanic.mage.Spell.valueOf(action.substring(12)));
+                else if(action.startsWith("mage:recipe:")) mageMenu.recipe(p,action.substring(12));
+            });
+            return;
+        }
         if (action.startsWith("open:")) {
             String s = action.substring(5);
             switch (s) {
