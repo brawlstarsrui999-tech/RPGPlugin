@@ -91,7 +91,7 @@ final class MageMenu {
                     List.of("<gray>Уровень "+staff.level,"<aqua>"+staff.capacity+" маны","<white>» Рецепт"),"mage:recipe:"+staff.name());
         }
         gui.putButton(inv,h,31,Material.FURNACE,TITLE+"Печь маны</b></gradient>",
-                List.of("<gray>Уровень 15","<aqua>1000 маны за 5 секунд","<white>» Рецепт"),"mage:recipe:furnace");
+                List.of("<gray>Уровень 15","<aqua>Зарядка за 5 с • одно применение 1000 маны","<white>» Рецепт"),"mage:recipe:furnace");
         back(inv,h);
         p.openInventory(inv);
     }
@@ -107,7 +107,7 @@ final class MageMenu {
         inv.setItem(24,new ItemStack(Material.ARROW));
         inv.setItem(25,furnace?plugin.mage().items().furnaceItem():plugin.mage().items().create(staff));
         if(furnace) inv.setItem(40,Util.item(Material.WATER_BUCKET,"<aqua>Как заряжать посох",
-                "<gray>Первый слот • посох","<gray>Второй слот • ведро воды","<gray>Пустое ведро забери справа",
+                "<gray>Первый слот • посох", "<gold>Полная зарядка • одно восстановление 1000 маны","<gray>Второй слот • ведро воды","<gray>Пустое ведро забери справа",
                 "<aqua>У воды ведро не требуется"));
         else if(staff.ingredient==null) inv.setItem(40,Util.item(Material.OAK_PLANKS,"<gold>Подойдут доски любой породы"));
         gui.putButton(inv,h,49,Material.ARROW,"<aqua>« Рецепты",List.of(),"open:recipes");

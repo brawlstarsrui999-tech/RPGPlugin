@@ -25,7 +25,7 @@ public final class MageManager implements Listener {
     private final Map<UUID, State> states = new HashMap<>();
     private record Rune(UUID caster, UUID target) {}
     private final Map<Rune,Long> runes = new HashMap<>();
-    private record Bolt(Player caster,Location position,Vector direction,double remaining) {}
+    private record Bolt(Player caster,Location position,Vector direction,double remaining,double damage,Spell spell) {}
     private final List<Bolt> bolts=new ArrayList<>();
     private static final class State {
         long flight, barrier, rise, magnet;
@@ -151,7 +151,7 @@ public final class MageManager implements Listener {
             }
             case FIREBALL -> {
                 var eye=p.getEyeLocation();
-                bolts.add(new Bolt(p,eye,eye.getDirection(),28+bonus*.5));
+                bolts.add(new Bolt(p,eye,eye.getDirection(),28+bonus*.5,5,Spell.FIREBALL));
             }
             case BUILD_FLIGHT -> {
                 if(p.getAllowFlight() || state.rise>0 || !protection.outsideRegions(p.getLocation())) return false;
@@ -242,8 +242,8 @@ public final class MageManager implements Listener {
         for(int i=1;i<=4;i++) glyph(at.clone().add(end.toVector().subtract(at.toVector()).multiply(i/4.0)),Particle.FLAME,3);
         if(ray!=null) {
             glyph(end,Particle.FLAME,32);
-            if(ray.getHitEntity() instanceof LivingEntity target) strike(p,target,5,Spell.FIREBALL);
-        } else if(bolt.remaining()>step) next.add(new Bolt(p,end,bolt.direction(),bolt.remaining()-step));
+            if(ray.getHitEntity() instanceof LivingEntity target) strike(p,target,bolt.damage(),bolt.spell());
+        } else if(bolt.remaining()>step) next.add(new Bolt(p,end,bolt.direction(),bolt.remaining()-step,bolt.damage(),bolt.spell()));
     }
 
     private List<LivingEntity> enemies(Player p,Location origin,double radius) {
@@ -282,13 +282,21 @@ public final class MageManager implements Listener {
     private void resonance(Player p,Location origin) {
         Location center=origin.clone().add(0,1.3,0);
         var targets=enemies(p,center,12);
+        List<Location> streams=new ArrayList<>(10);
         for(int i=0;i<10;i++) {
             double angle=i*Math.PI/5;
             Vector direction=i<targets.size()*2
                     ? targets.get(i%targets.size()).getBoundingBox().getCenter().subtract(center.toVector())
                     : new Vector(Math.cos(angle)*8,0,Math.sin(angle)*8);
+            streams.add(center.clone().add(direction).add(0,6,0));
             int segments=Math.max(1,(int)Math.ceil(direction.length()));
             for(int step=1;step<=segments;step++) glyph(center.clone().add(direction.clone().multiply(step/(double)segments)),Particle.SONIC_BOOM,1);
+        }
+        State state=states.get(p.getUniqueId());
+        for(int pulse=0;pulse<3;pulse++) {
+            later(p,state,origin,6+12L*pulse,()-> {
+                for(Location top:streams) bolts.add(new Bolt(p,top.clone(),new Vector(0,-1,0),14,8,Spell.RESONANCE));
+            });
         }
         center.getWorld().playSound(center,Sound.ENTITY_WARDEN_SONIC_BOOM,1,.9f);
         Map<LivingEntity,Integer> hits=new LinkedHashMap<>();
@@ -372,6 +380,15 @@ public final class MageManager implements Listener {
             plugin.getXp().addXp(e.getPlayer(),(long)e.getAmount()*plugin.getConfig().getInt("mage.vanilla-xp-multiplier",5),"Магический опыт");
     }
 
+    private void aura(Player p,long now) {
+        for(int i=0;i<3;i++) {
+            double angle=now/650.0+i*Math.PI*2/3;
+            Location point=p.getLocation().add(Math.cos(angle)*.55,.25+.2*Math.sin(angle*2),Math.sin(angle)*.55);
+            var color=i==0?Color.fromRGB(235,35,75):Color.fromRGB(155,40,220);
+            point.getWorld().spawnParticle(Particle.DUST,point,1,0,0,0,0,new Particle.DustOptions(color,1.05f));
+        }
+    }
+
     private void tick() {
         ticks++;
         long now=System.currentTimeMillis();
@@ -382,6 +399,7 @@ public final class MageManager implements Listener {
         if(ticks%5==0) items.tick(now);
         for(Player p:Bukkit.getOnlinePlayers()) {
             if(p.isDead() || !items.allowed(p,1)) continue;
+            if(ticks%3==0 && !p.isInvisible() && p.getGameMode()!=GameMode.SPECTATOR) aura(p,now);
             State state=states.get(p.getUniqueId());
             if(state!=null) {
                 if(state.flight>0 && (now>=state.flight || !protection.outsideRegions(p.getLocation()))) endFlight(p,state);
@@ -401,7 +419,7 @@ public final class MageManager implements Listener {
             if(tier==null || !items.allowed(p,tier.level)) continue;
             if(ticks%10==0 && p.isInWater() && items.mana(tool,tier)<tier.capacity)
                 items.setMana(tool,tier,items.mana(tool,tier)+25);
-            if(ticks%5==0) {
+            if(ticks%5==0 && !items.isMana(p.getOpenInventory().getTopInventory())) {
                 Spell spell=selected(p);
                 String ready=items.allowed(p,spell.level) ? readiness(p,spell) : "Ур. "+spell.level;
                 if(items.mana(tool,tier)<spell.mana && ready.equals("Готово")) ready="Мало маны";

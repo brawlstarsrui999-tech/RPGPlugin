@@ -8,7 +8,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.block.*;
 import org.bukkit.event.inventory.*;
-import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.inventory.*;
@@ -36,10 +35,9 @@ public final class MageItems implements Listener {
     }
 
     private final RPGPlugin plugin;
-    private final NamespacedKey staffKey, manaKey, furnaceKey;
+    private final NamespacedKey staffKey, manaKey, furnaceKey, chargeKey;
     private final Map<NamespacedKey,Integer> recipes = new HashMap<>();
-    private final Map<Location,Cycle> furnaces = new HashMap<>();
-    private record Cycle(ItemStack staff, ItemStack fuel, boolean submerged, long ready) {}
+    private final Set<Location> furnaces = new HashSet<>();
     private static final List<BlockFace> ADJACENT = List.of(BlockFace.UP,BlockFace.DOWN,BlockFace.NORTH,BlockFace.SOUTH,BlockFace.EAST,BlockFace.WEST);
 
     MageItems(RPGPlugin plugin) {
@@ -47,6 +45,7 @@ public final class MageItems implements Listener {
         staffKey=plugin.key("mage_staff");
         manaKey=plugin.key("mage_mana");
         furnaceKey=plugin.key("mage_furnace");
+        chargeKey=plugin.key("mage_furnace_charge");
     }
 
     public Staff staff(ItemStack item) {
@@ -91,7 +90,7 @@ public final class MageItems implements Listener {
     public ItemStack furnaceItem() {
         var item=Util.item(Material.FURNACE,"<gradient:#50E8FF:#FFD47B><b>✦ Печь маны",
                 "<gray>Только для Мага • уровень 15","<aqua>Посох + ведро воды • 1000 маны за 5 с",
-                "<gray>Рядом с водой ведро не требуется");
+                "<gray>Полный заряд • одно восстановление 1000 маны");
         item.editMeta(meta -> meta.getPersistentDataContainer().set(furnaceKey,PersistentDataType.BYTE,(byte)1));
         return item;
     }
@@ -145,22 +144,35 @@ public final class MageItems implements Listener {
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void placed(BlockPlaceEvent e) {
         if(!furnaceItem(e.getItemInHand()) || !(e.getBlockPlaced().getState() instanceof Furnace f)) return;
         f.getPersistentDataContainer().set(furnaceKey,PersistentDataType.BYTE,(byte)1);
+        int stored=e.getItemInHand().getPersistentDataContainer().getOrDefault(chargeKey,PersistentDataType.INTEGER,0);
         f.customName(Util.mm("<aqua>✦ <gold>Печь маны"));
         f.update();
-        furnaces.put(f.getLocation(),null);
+        var storage=f.getChunk().getPersistentDataContainer();
+        storage.set(storageKey(f.getLocation(),"charge"),PersistentDataType.INTEGER,Math.clamp(stored,0,1000));
+        storage.remove(storageKey(f.getLocation(),"ready"));
+        furnaces.add(f.getLocation());
     }
     @EventHandler(ignoreCancelled=true) public void drop(BlockDropItemEvent e) {
         if(!(e.getBlockState() instanceof Furnace f) || !tagged(f)) return;
-        for(var drop:e.getItems()) if(drop.getItemStack().getType()==Material.FURNACE) drop.setItemStack(furnaceItem());
+        var data=f.getChunk().getPersistentDataContainer();
+        int charge=data.getOrDefault(storageKey(f.getLocation(),"charge"),PersistentDataType.INTEGER,0);
+        data.remove(storageKey(f.getLocation(),"charge"));
+        data.remove(storageKey(f.getLocation(),"ready"));
+        furnaces.remove(f.getLocation());
+        for(var drop:e.getItems()) if(drop.getItemStack().getType()==Material.FURNACE) {
+            ItemStack item=furnaceItem();
+            item.editMeta(meta -> meta.getPersistentDataContainer().set(chargeKey,PersistentDataType.INTEGER,charge));
+            drop.setItemStack(item);
+        }
     }
     @EventHandler public void chunk(ChunkLoadEvent e) { load(e.getChunk()); }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void unload(ChunkUnloadEvent e) {
         var chunk=e.getChunk();
-        furnaces.keySet().removeIf(loc -> loc.getWorld()==chunk.getWorld() && loc.getBlockX()>>4==chunk.getX()
+        furnaces.removeIf(loc -> loc.getWorld()==chunk.getWorld() && loc.getBlockX()>>4==chunk.getX()
                 && loc.getBlockZ()>>4==chunk.getZ());
     }
     private void load(Chunk chunk) {
-        for(var state:chunk.getTileEntities()) if(state instanceof Furnace f && tagged(f)) furnaces.put(f.getLocation(),null);
+        for(var state:chunk.getTileEntities()) if(state instanceof Furnace f && tagged(f)) furnaces.add(f.getLocation());
     }
 
     @EventHandler(ignoreCancelled=true) public void open(InventoryOpenEvent e) {
@@ -168,7 +180,7 @@ public final class MageItems implements Listener {
                 && (!(e.getPlayer() instanceof Player p) || !allowed(p,15))) e.setCancelled(true);
     }
 
-    private boolean isMana(Inventory inv) { return inv.getHolder() instanceof Furnace f && tagged(f); }
+    boolean isMana(Inventory inv) { return inv.getHolder() instanceof Furnace f && tagged(f); }
     @EventHandler(ignoreCancelled=true) public void hopper(InventoryMoveItemEvent e) {
         if(isMana(e.getSource()) || isMana(e.getDestination())) e.setCancelled(true);
     }
@@ -184,14 +196,14 @@ public final class MageItems implements Listener {
                 || e.getAction()==InventoryAction.COLLECT_TO_CURSOR) { e.setCancelled(true); return; }
         if(e.getRawSlot()<0 || e.getRawSlot()>2) return;
         var cursor=e.getCursor();
-        // A vanilla furnace rejects water buckets in its fuel slot.
-        if(e.getRawSlot()==1 && cursor.getType()==Material.WATER_BUCKET
+        // Custom input must also work when the vanilla slot reports NOTHING.
+        if((e.getRawSlot()==0 && staff(cursor)!=null || e.getRawSlot()==1 && cursor.getType()==Material.WATER_BUCKET)
                 && (e.getClick()==ClickType.LEFT || e.getClick()==ClickType.RIGHT)) {
             e.setCancelled(true);
-            FurnaceInventory inventory=(FurnaceInventory)e.getView().getTopInventory();
-            var previous=inventory.getFuel();
+            var inventory=e.getView().getTopInventory();
+            ItemStack previous=inventory.getItem(e.getRawSlot());
             if(previous!=null && !previous.getType().isAir()) return;
-            inventory.setFuel(cursor.asOne());
+            inventory.setItem(e.getRawSlot(),cursor.asOne());
             e.getView().setCursor(cursor.getAmount()==1?new ItemStack(Material.AIR):cursor.asQuantity(cursor.getAmount()-1));
             return;
         }
@@ -209,36 +221,63 @@ public final class MageItems implements Listener {
                 || !(e.getWhoClicked() instanceof Player p) || !allowed(p,15))) e.setCancelled(true);
     }
 
+    private NamespacedKey storageKey(Location location,String suffix) {
+        return plugin.key("furnace_"+location.getBlockX()+"_"+location.getBlockY()+"_"+location.getBlockZ()+"_"+suffix);
+    }
+
     void tick(long now) {
-        var iter=furnaces.entrySet().iterator();
+        var iter=furnaces.iterator();
         while(iter.hasNext()) {
-            var entry=iter.next();
-            Location loc=entry.getKey();
-            if(!loc.isChunkLoaded() || !(loc.getBlock().getState() instanceof Furnace f) || !tagged(f)) {
-                iter.remove(); continue;
+            Location loc=iter.next();
+            if(!loc.isChunkLoaded() || !(loc.getBlock().getState() instanceof Furnace furnace) || !tagged(furnace)) {
+                iter.remove();
+                continue;
             }
-            FurnaceInventory inv=f.getInventory();
-            ItemStack tool=inv.getSmelting(), fuel=inv.getFuel();
+            var data=loc.getChunk().getPersistentDataContainer();
+            NamespacedKey storedCharge=storageKey(loc,"charge");
+            NamespacedKey storedReady=storageKey(loc,"ready");
+            FurnaceInventory inventory=furnace.getInventory();
+            ItemStack tool=inventory.getSmelting();
             Staff tier=staff(tool);
-            boolean submerged=ADJACENT.stream().map(loc.getBlock()::getRelative).anyMatch(b ->
-                    b.getType()==Material.WATER || b.getBlockData() instanceof Waterlogged w && w.isWaterlogged());
+            int charge=data.getOrDefault(storedCharge,PersistentDataType.INTEGER,0);
+            long ready=data.getOrDefault(storedReady,PersistentDataType.LONG,0L);
+            boolean submerged=ADJACENT.stream().map(loc.getBlock()::getRelative).anyMatch(block ->
+                    block.getType()==Material.WATER || block.getBlockData() instanceof Waterlogged water && water.isWaterlogged());
+            ItemStack fuel=inventory.getFuel();
             boolean bucket=fuel!=null && fuel.getType()==Material.WATER_BUCKET && fuel.getAmount()==1;
-            if(tier==null || mana(tool,tier)>=tier.capacity || !submerged && (!bucket || inv.getResult()!=null)) {
-                entry.setValue(null); continue;
+
+            ItemStack output=inventory.getResult();
+            boolean space=output==null || output.getType()==Material.BUCKET && output.getAmount()<output.getMaxStackSize();
+            if(charge<1000 && (submerged || bucket && space)) {
+                if(ready==0) {
+                    ready=now+5000;
+                    data.set(storedReady,PersistentDataType.LONG,ready);
+                } else if(now>=ready) {
+                    if(!submerged) {
+                        inventory.setFuel(null);
+                        inventory.setResult(output==null ? new ItemStack(Material.BUCKET) : output.asQuantity(output.getAmount()+1));
+                    }
+                    charge=1000;
+                    data.set(storedCharge,PersistentDataType.INTEGER,charge);
+                    data.remove(storedReady);
+                    ready=0;
+                }
+            } else if(ready!=0) {
+                ready=0;
+                data.remove(storedReady);
             }
-            Cycle cycle=entry.getValue();
-            if(cycle==null || !tool.equals(cycle.staff()) || !Objects.equals(fuel,cycle.fuel()) || cycle.submerged()!=submerged) {
-                entry.setValue(new Cycle(tool.clone(),fuel==null?null:fuel.clone(),submerged,now+5000)); continue;
+            if(charge==1000 && tier!=null && mana(tool,tier)<tier.capacity) {
+                setMana(tool,tier,mana(tool,tier)+1000);
+                inventory.setSmelting(tool);
+                data.set(storedCharge,PersistentDataType.INTEGER,0);
+                charge=0;
+
+                loc.getWorld().spawnParticle(Particle.ENCHANT,loc.clone().add(.5,1,.5),24,.35,.3,.35,.1);
             }
-            if(now<cycle.ready()) continue;
-            setMana(tool,tier,mana(tool,tier)+1000);
-            inv.setSmelting(tool);
-            if(!submerged) {
-                inv.setFuel(null);
-                inv.setResult(new ItemStack(Material.BUCKET));
-            }
-            loc.getWorld().spawnParticle(Particle.ENCHANT,loc.clone().add(.5,1,.5),24,.35,.3,.35,.1);
-            entry.setValue(new Cycle(tool.clone(),inv.getFuel()==null?null:inv.getFuel().clone(),submerged,now+5000));
+
+            String status=charge==1000?"<green>Готово • 1000 маны":ready>0?"<gold>Зарядка • "+Util.fmtDuration(ready-now):bucket && !space?"<gold>Заберите пустые вёдра":"<gray>Нужна вода или ведро воды";
+            for(var viewer:inventory.getViewers())
+                if(viewer instanceof Player player) player.sendActionBar(Util.mm("<aqua>✦ Печь маны <dark_gray>◆ "+status));
         }
     }
 }

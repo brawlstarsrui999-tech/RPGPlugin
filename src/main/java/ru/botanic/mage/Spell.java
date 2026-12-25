@@ -13,7 +13,7 @@ public enum Spell {
     BARRIER(12, "Магический барьер", 350, 60, Material.SHIELD, "−30% входящего урона на 5 с"),
     RIFT(15, "Разлом пространства", 550, 60, Material.CRYING_OBSIDIAN, "Шаг до 10 блоков • взрыв через 1 с • 12 HP"),
     RUNE(17, "Рунический след", 0, 0, Material.AMETHYST_SHARD, "Метка на 8 с • следующий Фаербол или Разлом +2 HP"),
-    RESONANCE(20, "Волна резонанса", 2000, 90, Material.ECHO_SHARD, "Через 1,5 с • 10 ударов по 10 HP • до двух на цель");
+    RESONANCE(20, "Волна резонанса", 2000, 90, Material.ECHO_SHARD, "Через 1,5 с • 10 ударов по 10 HP • до двух на цель • огненные потоки по 8 HP");
 
     public final int level, mana, cooldown;
     public final String title, description;
