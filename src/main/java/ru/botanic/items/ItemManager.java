@@ -143,6 +143,7 @@ public class ItemManager implements Listener {
         lore.add("");
         lore.add("<red><b>✦ Только Ботаник</b></red> <gray>•</gray> <yellow>Мин. уровень: "
                 + type.getMinLevel() + "</yellow>");
+        meta.setItemModel(TwixModels.key("botanic/" + type.getId()));
         meta.lore(loreToComponents(lore));
         meta.getPersistentDataContainer().set(plugin.key("botanic_item"), PersistentDataType.STRING, type.getId());
         meta.getPersistentDataContainer().set(plugin.key("class_only"), PersistentDataType.STRING, "BOTANIC");

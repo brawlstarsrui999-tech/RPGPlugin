@@ -88,6 +88,9 @@ public class RPGPlugin extends JavaPlugin {
 
         shadows.enable();
         mage.enable();
+        var models = new ru.botanic.items.TwixModels(this);
+        Bukkit.getPluginManager().registerEvents(models, this);
+        Bukkit.getOnlinePlayers().forEach(player -> models.migrate(player.getInventory()));
         recipes.registerRecipes();
 
         PluginCommand cmd = getCommand("rpg");

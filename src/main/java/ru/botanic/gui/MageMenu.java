@@ -1,5 +1,6 @@
 package ru.botanic.gui;
 
+import ru.botanic.items.TwixModels;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -48,6 +49,7 @@ final class MageMenu {
                 List.of("<gray>Посохи и Печь маны"),"open:recipes");
         gui.putButton(inv,h,29,Material.DIAMOND_SHOVEL,"<aqua><b>Посохи и мана",
                 List.of("<gray>Ёмкость, уровни и материалы"),"open:items");
+        TwixModels.icon(inv,29,"mage/staff_diamond");
         gui.putButton(inv,h,31,Material.EXPERIENCE_BOTTLE,"<gold><b>Опыт и 20 уровней",
                 List.of("<gray>Таблица накопительного опыта"),"open:xp");
         gui.putButton(inv,h,33,Material.CLOCK,"<gold><b>Активные умения и КД",
@@ -76,6 +78,7 @@ final class MageMenu {
                     unlocked && spell!=Spell.RUNE ? "<yellow>"+plugin.mage().readiness(p,spell) : "");
             gui.putButton(inv,h,slot,unlocked?spell.icon:Material.GRAY_DYE,
                     "<aqua><b>"+spell.title,lore,spell==profile.getSelectedSpell(),unlocked?"mage:select:"+spell.name():"none");
+            TwixModels.icon(inv,slot,"mage/"+spell.name());
             index++;
         }
         back(inv,h);
@@ -87,11 +90,13 @@ final class MageMenu {
         var inv=base(h,"Маг ❖ Мастерская");
         int slot=20;
         for(var staff:MageItems.Staff.values()) {
-            gui.putButton(inv,h,slot++,staff.icon,"<"+staff.color+"><b>"+staff.label+" посох",
+            gui.putButton(inv,h,slot,staff.icon,"<"+staff.color+"><b>"+staff.label+" посох",
                     List.of("<gray>Уровень "+staff.level,"<aqua>"+staff.capacity+" маны","<white>» Рецепт"),"mage:recipe:"+staff.name());
+            TwixModels.icon(inv,slot++,"mage/staff_"+staff.name());
         }
         gui.putButton(inv,h,31,Material.FURNACE,TITLE+"Печь маны</b></gradient>",
                 List.of("<gray>Уровень 15","<aqua>Зарядка за 5 с • одно применение 1000 маны","<white>» Рецепт"),"mage:recipe:furnace");
+        TwixModels.icon(inv,31,"mage/furnace");
         back(inv,h);
         p.openInventory(inv);
     }
@@ -125,6 +130,7 @@ final class MageMenu {
             inv.setItem(slot,Util.item(level>current?Material.GRAY_DYE:spell==null?Material.AMETHYST_SHARD:spell.icon,
                     "<aqua><b>Уровень "+level,"<gold>"+Util.fmtNum(Progression.thresholdOfLevel(level))+" XP всего",
                     spell==null?"<gray>Усиление открытых заклинаний":"<white>"+spell.title));
+            if(spell!=null) TwixModels.icon(inv,slot,"mage/"+spell.name());
         }
         inv.setItem(47,Util.item(Material.EXPERIENCE_BOTTLE,"<gold>Источники опыта",
                 "<gray>Собирай обычные сферы опыта",

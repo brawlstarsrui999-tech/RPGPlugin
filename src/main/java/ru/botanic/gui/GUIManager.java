@@ -1,5 +1,6 @@
 package ru.botanic.gui;
 
+import ru.botanic.items.TwixModels;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
@@ -205,6 +206,7 @@ public class GUIManager implements Listener {
         putButton(inv, h, 29, Material.NETHERITE_HOE, "<aqua><b>Предметы Ботаника</b></aqua>",
                 List.of("<gray>Витрина классовых инструментов, зелий</gray>",
                         "<gray>и артефактов (строго только Ботаник!).</gray>", "", "<white>» Витрина</white>"), "open:items");
+        TwixModels.icon(inv,29,"botanic/hoe2");
         putButton(inv, h, 31, Material.EXPERIENCE_BOTTLE, "<light_purple><b>Опыт и 20 уровней</b></light_purple>",
                 List.of("<gray>За что дают опыт, сколько XP нужно</gray>",
                         "<gray>на каждый из 20 уровней.</gray>", "", "<white>» Таблица</white>"), true, "open:xp");
@@ -250,6 +252,7 @@ public class GUIManager implements Listener {
 
             ItemStack icon = Util.item(info.getIcon(), info.prettyTitle(), lore, unlocked);
             inv.setItem(slot, icon);
+            TwixModels.icon(inv, slot, "botanic/skill_" + info.getLevel());
             h.getActions().put(slot, "ability:" + info.getLevel());
         }
 
@@ -275,6 +278,7 @@ public class GUIManager implements Listener {
         lore.addAll(info.getDetailLines());
         ItemStack mainIcon = Util.item(info.getIcon(), info.prettyTitle(), lore, unlocked);
         inv.setItem(13, mainIcon);
+        TwixModels.icon(inv, 13, "botanic/skill_" + level);
 
         putButton(inv, h, 20, Material.COMPASS, "<aqua><b>Тип и как использовать</b></aqua>",
                 List.of("<white>" + info.getTypeLabel() + "</white>",
@@ -408,6 +412,7 @@ public class GUIManager implements Listener {
         boolean open = playerLevel >= milestoneLevel;
         inv.setItem(slot, Util.item(AbilityCatalog.branchIcon(milestoneLevel), title, lore, open));
         h.getActions().put(slot, "ability:" + milestoneLevel);
+        TwixModels.icon(inv, slot, "botanic/skill_" + milestoneLevel);
     }
 
     // ==================== ЭКРАН 5: РЕЦЕПТЫ ====================
@@ -690,6 +695,7 @@ public class GUIManager implements Listener {
                     : "<green><b>Уровень " + level + "</b></green>";
             inv.setItem(ABILITY_SLOTS[level - 1], Util.item(mat, name, lore, ms || (pr.isBotanic() && level <= myLvl)));
             h.getActions().put(ABILITY_SLOTS[level - 1], "ability:" + level);
+            TwixModels.icon(inv, ABILITY_SLOTS[level - 1], "botanic/skill_" + level);
         }
 
         putBack(inv, h, 49, "open:xp");
@@ -786,6 +792,16 @@ public class GUIManager implements Listener {
 
     void putButton(Inventory inv, BotanicGuiHolder h, int slot, Material mat, String name, List<String> lore, boolean glint, String action) {
         inv.setItem(slot, Util.item(mat, name, lore, glint));
+        if (action != null && action.startsWith("cast:")) {
+            String id = switch (action) {
+                case "cast:spirit" -> "skill_10";
+                case "cast:bloom" -> "skill_15";
+                case "cast:forest" -> "forest";
+                case "cast:sphere" -> "growth";
+                default -> null;
+            };
+            if (id != null) TwixModels.icon(inv, slot, "botanic/" + id);
+        }
         h.getActions().put(slot, action);
     }
 

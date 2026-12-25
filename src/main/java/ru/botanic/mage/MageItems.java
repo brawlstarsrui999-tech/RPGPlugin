@@ -1,5 +1,6 @@
 package ru.botanic.mage;
 
+import ru.botanic.items.TwixModels;
 import org.bukkit.*;
 import org.bukkit.block.Furnace;
 import org.bukkit.block.BlockFace;
@@ -63,6 +64,7 @@ public final class MageItems implements Listener {
     public ItemStack create(Staff staff) {
         ItemStack item=new ItemStack(staff.icon);
         item.editMeta(meta -> {
+            meta.setItemModel(TwixModels.key("mage/staff_"+staff.name()));
             meta.setUnbreakable(true);
             meta.setMaxStackSize(1);
             meta.setEnchantmentGlintOverride(true);
@@ -91,7 +93,10 @@ public final class MageItems implements Listener {
         var item=Util.item(Material.FURNACE,"<gradient:#50E8FF:#FFD47B><b>✦ Печь маны",
                 "<gray>Только для Мага • уровень 15","<aqua>Посох + ведро воды • 1000 маны за 5 с",
                 "<gray>Полный заряд • одно восстановление 1000 маны");
-        item.editMeta(meta -> meta.getPersistentDataContainer().set(furnaceKey,PersistentDataType.BYTE,(byte)1));
+        item.editMeta(meta -> {
+            meta.setItemModel(TwixModels.key("mage/furnace"));
+            meta.getPersistentDataContainer().set(furnaceKey,PersistentDataType.BYTE,(byte)1);
+        });
         return item;
     }
 

@@ -1,5 +1,6 @@
 package ru.botanic.shadow;
 
+import ru.botanic.items.TwixModels;
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import org.bukkit.Bukkit;
@@ -52,6 +53,7 @@ final class ShadowTrident implements Listener {
                         "<white>Основная рука • Натяни и отпусти ПКМ"), true);
         tool.editMeta(meta -> {
             meta.setUnbreakable(true);
+            meta.setItemModel(TwixModels.key("shadow/trident"));
             meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, "crafted");
             meta.getPersistentDataContainer().set(plugin.key("class_only"), PersistentDataType.STRING, "SWORDSMAN");
         });

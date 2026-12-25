@@ -1,0 +1,8 @@
+name: TextureProbe
+version: '1'
+main: test.TextureProbe
+api-version: '1.21'
+depend: [RPGPlugin]
+commands:
+  textureprobe:
+    permission: rpgplugin.admin

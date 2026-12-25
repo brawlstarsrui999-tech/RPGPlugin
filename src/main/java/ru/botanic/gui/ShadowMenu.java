@@ -1,5 +1,6 @@
 package ru.botanic.gui;
 
+import ru.botanic.items.TwixModels;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -50,6 +51,7 @@ final class ShadowMenu {
         inv.setItem(29,Util.item(Material.TRIDENT,"<aqua><b>Проводник теней","<gray>Натяни трезубец и отпусти ПКМ","<gray>Навык открывается на уровне " + rules.spearLevel,
                 "<gray>Крафт • 6 алмазов, три меча", "<gray>Алмаз Алмаз Алмаз",
                 "<gray>Железный меч • Алмазный меч • Незеритовый меч", "<gray>Алмаз Алмаз Алмаз"));
+        TwixModels.icon(inv,29,"shadow/trident");
         gui.putButton(inv,h,31,Material.EXPERIENCE_BOTTLE,"<light_purple><b>Опыт и 20 уровней",List.of("<gray>Награды за бой и урожай","","<white>» Таблица"),"open:xp");
         gui.putButton(inv,h,33,Material.CLOCK,"<gold><b>Активные умения и КД",List.of("<gray>Копья, таймеры и заряд Тьмореза","","<white>» Открыть"),"open:actives");
         inv.setItem(40,Util.item(Material.WRITABLE_BOOK,"<white><b>Памятка Мечника","<gray>Ур. " + rules.integer("dash-level") + " • Крадись и нажми смену рук с мечом для рывка",
@@ -73,7 +75,7 @@ final class ShadowMenu {
         if (inv.getHolder() instanceof BotanicGuiHolder h && h.getScreen().equals("shadow")) draw(p, inv);
     }
 
-    private void skill(Inventory inv, int slot, Material icon, String name, int need, int level,
+    private void skill(Inventory inv, int slot, Material icon, String model, String name, int need, int level,
                        double damage, String status, String... description) {
         boolean active = level >= need;
         List<String> lore = new ArrayList<>();
@@ -84,6 +86,7 @@ final class ShadowMenu {
         }
         for (String s : description) lore.add("<gray>" + s);
         inv.setItem(slot, Util.item(active ? icon : Material.GRAY_DYE, "<light_purple><b>" + name, lore, active));
+        TwixModels.icon(inv,slot,"shadow/" + (level >= rules.awakening ? "void_" : "") + model);
     }
 
     void draw(Player p, Inventory inv) {
@@ -98,14 +101,14 @@ final class ShadowMenu {
                 "<gray>Скорость с мечом в бою +" + n(r.speed()) + "%",
                 "<gray>Действует сильнейший бонус скорости"));
         long slash = pr.getCooldownRemaining("shadow_slash");
-        skill(inv, 29, Material.IRON_SWORD, r.slashName(), rules.slashLevel, level, r.slash(),
+        skill(inv, 29, Material.IRON_SWORD, "slash", r.slashName(), rules.slashLevel, level, r.slash(),
                 slash > 0 ? "Откат • " + Util.fmtDuration(slash) : "Готов",
                 "ПКМ мечом • " + n(rules.value("slash.distance")) + " блоков • КД " + seconds("slash.cooldown"),
                 "Ур. " + rules.integer("slash.step-level") + " • Теневой шаг +" + n(rules.value("boost-percent")) + "% на " + seconds("slash.step"),
                 "Ур. " + rules.integer("slash.slow-level") + " • Замедление на " + seconds("slash.slow"));
         int charges = plugin.shadows().charges(pr, now);
         long interval = pr.getCooldownRemaining("shadow_spear");
-        skill(inv, 31, Material.TRIDENT, r.spearName(), rules.spearLevel, level, r.spear(),
+        skill(inv, 31, Material.TRIDENT, "spear", r.spearName(), rules.spearLevel, level, r.spear(),
                 "Копья • " + charges + "/" + r.capacity() + (charges < r.capacity() ? " • +1 через " + Util.fmtDuration(pr.shadow().next()-now) : ""),
                 "Полностью натяни Проводник теней",
                 "Отпусти ПКМ • Урон за одно копьё",
@@ -114,7 +117,7 @@ final class ShadowMenu {
                 "По одному каждые " + seconds("spear.restore"),
                 "Ур. " + rules.integer("spear.mark-level") + " • Метка на " + seconds("spear.mark"),
                 interval > 0 ? "Откат • " + Util.fmtDuration(interval) : "Основная рука");
-        skill(inv, 33, Material.AMETHYST_SHARD, r.bladeName(), rules.bladeLevel, level, r.blade(),
+        skill(inv, 33, Material.AMETHYST_SHARD, "blade", r.bladeName(), rules.bladeLevel, level, r.blade(),
                 plugin.shadows().bladeStatus(p, now),
                 "Зарядка в бою • " + seconds(rules.bladeKey(r, "charge")) + " • Сброс через " + seconds("blade.idle") + " тишины",
                 "Наведи взгляд на врага в " + n(rules.value("blade.detect")) + " блоках",
@@ -148,6 +151,23 @@ final class ShadowMenu {
             int slot = 11 + (i-1)/5*9 + (i-1)%5;
             inv.setItem(slot, Util.item(i > current ? Material.GRAY_DYE : star ? Material.NETHER_STAR : Material.AMETHYST_SHARD,
                     (star ? "<gold>★ " : "<light_purple>") + "Уровень " + i, lines, i == current));
+            String model = switch(i) {
+                case 3, 9, 14 -> "speed";
+                case 12, 18 -> "spear";
+                case 6 -> "slash";
+                default -> "sword";
+            };
+            if(i==rules.slashLevel) model="slash";
+            if(i==rules.spearLevel) model="spear";
+            if(i==rules.bladeLevel) model="blade";
+            if(i==rules.integer("dash-level")) model="dash";
+            if(i==rules.integer("landing-level")) model="landing";
+            if(i==rules.integer("slash.step-level")) model="step";
+            if(i==rules.integer("spear.mark-level")) model="mark";
+            if(i==rules.integer("slash.slow-level")) model="slow";
+            if(i==rules.integer("blade.step-level")) model="haste";
+            if(i==rules.awakening) model="awakening";
+            TwixModels.icon(inv,slot,"shadow/"+model);
         }
         inv.setItem(47, Util.item(Material.BOOK, "<gold>Источники опыта",
                 "<gray>Игрок • " + rules.integer("xp.player") + " XP",
